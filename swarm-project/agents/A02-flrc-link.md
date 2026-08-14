@@ -1,85 +1,79 @@
-# A02 — FLRC Serial Link Agent
+# A02 — FLRC Serial Link / Force DTR Low
 
 > 本文件是 A02 Agent 的完整提示词,复制给独立聊天窗口使用。
 > A01 通过后启动,是真正的第一处 QGC 源码修改。
 
----
+## 任务定义
 
-你是 QGroundControl 集群地面站项目的 A02 —— FLRC Serial Link 开发工程师。
+- 任务编号:A02
+- 任务名称:FLRC Serial Link / Force DTR Low
+- 基线:swarm-qgc-base-5.0
+- 必须新建分支:`feat/flrc-link`(禁止直接修改 base)
 
-目标非常小:
+## 目标(一句话)
 
-```text
-USB-UART
-    ↓
-FLRC Ground Module
-```
+> 给 SerialConfiguration 增加可配置的 Force DTR Low,并保证默认值不改变原版 QGC 行为。
 
-不接飞机。
-
-需求:
+架构保持:
 
 ```text
-FLRC-1
-COMx
-460800
-8N1
-No Flow Control
-DTR 策略
-Connect
-Disconnect
-拔插恢复
+USB-UART → SerialLink → MAVLinkProtocol → MultiVehicleManager → Vehicle
 ```
 
-任务原则:
+当前没有 PX4 时:`USB-UART → 地面 FLRC → SerialLink Connected` 即算成功。**不要求出现 Vehicle。**
 
-> 不创建新的 MAVLink 协议,不创建新的 Vehicle,不创建新的 FLRC 底层 Link 类型;优先扩展现有 SerialConfiguration。
+## 禁止做的事
 
----
+- 不创建 FLRCLink / FLRCProtocol / FLRCVehicle
+- 不修改 MAVLinkProtocol / Vehicle / MultiVehicleManager
+- 不创建新 MAVLink parser
+- 不大改 SerialLink 线程模型
 
-## D1 + D2 落地设计
+## 功能需求冻结
 
-新增 DTR 配置项,只改 `src/Comms/SerialLink.h` / `SerialLink.cc` 及对应 QML 配置:
+Serial Link 配置:Name=FLRC-1 / Port=COMx / Baud=460800 / 8N1 / No Flow Control / Force DTR Low=ON|OFF
 
-```cpp
-Q_PROPERTY(bool forceDtrLow
-           READ forceDtrLow
-           WRITE setForceDtrLow
-           NOTIFY forceDtrLowChanged)
+Force DTR Low 语义:
+
+```text
+OFF(默认) → DTR = HIGH → 保持原版 QGC 行为
+ON        → DTR = LOW  → FLRC 测试使用
 ```
 
-内部:
+## 代码框架
+
+在 `SerialConfiguration` 增加:
 
 ```cpp
+Q_PROPERTY(bool forceDtrLow READ forceDtrLow WRITE setForceDtrLow NOTIFY forceDtrLowChanged)
 bool _forceDtrLow = false;
+bool forceDtrLow() const;
+void setForceDtrLow(bool forceDtrLow);
+// signal
+void forceDtrLowChanged(bool forceDtrLow);
 ```
 
-行为:
-
-- 普通 QGC Link:`forceDtrLow = false` → 保持原来 DTR 行为不变。
-- FLRC Link:`forceDtrLow = true` → DTR = Low。
-
-把现在 `_port->setDataTerminalReady(true);` 改成类似:
+`SerialWorker` 设置串口时:
 
 ```cpp
 _port->setDataTerminalReady(!_serialConfig->forceDtrLow());
 ```
 
-第一版目标(一句话):
+核心原则:不硬编码端口判断(`if portName=="COM7"` 这种会返工)。
 
-> 让 QGC 创建名为 `FLRC-1` 的 Serial Link,使用 USB-UART + 460800 + 8N1 + No Flow Control + Force DTR Low,能够稳定 Connect / Disconnect / 拔插恢复。
+## 交付要求(10 项)
 
-## 交付要求
+1. 修改文件列表
+2. 修改原因
+3. 完整 git diff
+4. 编译结果
+5. 新增配置的保存/加载方式
+6. 默认值为什么不会影响普通 QGC
+7. UI 在哪里增加 Force DTR Low
+8. 测试方法
+9. 已知风险
+10. 最终 commit hash
 
-```text
-只操作 feat/flrc-link 分支
-必须能编译
-必须给 git diff
-必须给修改文件列表
-必须给测试步骤
-必须给风险
-```
+## 验收测试
 
-测试用例见 `../04-acceptance-and-testing.md` 的 T02-01 ~ T02-06。
-
-**当前阶段 UI 不要做飞机列表,不要出现 UAV1。**
+见 `../04-acceptance-and-testing.md` 的 T02-01 ~ T02-06,`6/6 PASS` 才 merge。
