@@ -13,7 +13,7 @@ target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_
 
 CPMAddPackage(
     NAME libevents
-    GITHUB_REPOSITORY mavlink/libevents
+    GIT_REPOSITORY "https://gitee.com/yunying-xinyi/libevents.git"
     GIT_TAG main
     SOURCE_SUBDIR libs/cpp
 )

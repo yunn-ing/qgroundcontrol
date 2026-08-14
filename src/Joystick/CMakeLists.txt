@@ -29,7 +29,7 @@ target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE QGC_SDL_JOYSTICK)
 
 CPMAddPackage(
     NAME sdl_gamecontrollerdb
-    GITHUB_REPOSITORY mdqinc/SDL_GameControllerDB
+    GIT_REPOSITORY "https://gitee.com/yunying-xinyi/sdl_gamecontrollerdb.git"
     GIT_TAG master
 )
 
@@ -48,7 +48,7 @@ endif()
 CPMAddPackage(
     NAME SDL2
     VERSION 2.32.4
-    GITHUB_REPOSITORY libsdl-org/SDL
+    GIT_REPOSITORY https://gitee.com/yunying-xinyi/sdl.git
     GIT_TAG release-2.32.4
     OPTIONS
         "SDL2_DISABLE_INSTALL ON"

@@ -17,7 +17,8 @@ target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_
 CPMAddPackage(
     NAME Shapelib
     VERSION 1.6.1
-    GITHUB_REPOSITORY OSGeo/shapelib
+    GIT_REPOSITORY "https://gitee.com/yunying-xinyi/shapelib.git"
+    GIT_TAG v1.6.1
     OPTIONS
         "BUILD_SHAPELIB_CONTRIB OFF"
         "BUILD_APPS OFF"

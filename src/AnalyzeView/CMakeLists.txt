@@ -50,7 +50,7 @@ qt_add_qml_module(AnalyzeViewModule
 
 CPMAddPackage(
     NAME ulog_cpp
-    GITHUB_REPOSITORY PX4/ulog_cpp
+    GIT_REPOSITORY "https://gitee.com/yunying-xinyi/ulog_cpp.git"
     GIT_TAG main
 )
 

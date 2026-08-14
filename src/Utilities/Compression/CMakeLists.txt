@@ -21,7 +21,7 @@ endif()
 
 CPMAddPackage(
     NAME zlib
-    GITHUB_REPOSITORY madler/zlib
+    GIT_REPOSITORY "https://gitee.com/yunying-xinyi/zlib.git"
     GIT_TAG develop
     OPTIONS
         "ZLIB_BUILD_TESTING OFF"
@@ -40,7 +40,8 @@ target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE ZLIB::ZLIBSTATIC)
 CPMAddPackage(
     NAME xz-embedded
     VERSION 2024-12-30
-    GITHUB_REPOSITORY tukaani-project/xz-embedded
+    GIT_REPOSITORY "https://gitee.com/yunying-xinyi/xz-embedded.git"
+    GIT_TAG v2024-12-30
     OPTIONS
         "BUILD_SHAPELIB_CONTRIB OFF"
         "BUILD_APPS OFF"

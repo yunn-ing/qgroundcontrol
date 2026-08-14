@@ -11,7 +11,7 @@ target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_
 CPMAddPackage(
     NAME geographiclib
     VERSION 2.5
-    GITHUB_REPOSITORY geographiclib/geographiclib
+    GIT_REPOSITORY "https://gitee.com/yunying-xinyi/geographiclib.git"
     GIT_TAG r2.5
     OPTIONS
         "BUILD_BOTH_LIBS OFF"
