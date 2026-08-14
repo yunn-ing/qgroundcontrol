@@ -39,6 +39,7 @@ class SerialConfiguration : public LinkConfiguration
     Q_PROPERTY(QString                  portName        READ portName        WRITE setPortName    NOTIFY portNameChanged)
     Q_PROPERTY(QString                  portDisplayName READ portDisplayName                      NOTIFY portDisplayNameChanged)
     Q_PROPERTY(bool                     usbDirect       READ usbDirect       WRITE setUsbDirect   NOTIFY usbDirectChanged)
+    Q_PROPERTY(bool                     forceDtrLow     READ forceDtrLow     WRITE setForceDtrLow NOTIFY forceDtrLowChanged)
 
 public:
     explicit SerialConfiguration(const QString &name, QObject *parent = nullptr);
@@ -76,6 +77,9 @@ public:
     bool usbDirect() const { return _usbDirect; }
     void setUsbDirect(bool usbDirect) { if (usbDirect != _usbDirect) { _usbDirect = usbDirect; emit usbDirectChanged(); } }
 
+    bool forceDtrLow() const { return _forceDtrLow; }
+    void setForceDtrLow(bool forceDtrLow) { if (forceDtrLow != _forceDtrLow) { _forceDtrLow = forceDtrLow; emit forceDtrLowChanged(_forceDtrLow); } }
+
     static QStringList supportedBaudRates();
     static QString cleanPortDisplayName(const QString &name);
 
@@ -88,6 +92,7 @@ signals:
     void portNameChanged();
     void portDisplayNameChanged();
     void usbDirectChanged();
+    void forceDtrLowChanged(bool forceDtrLow);
 
 private:
     qint32 _baud = QSerialPort::Baud57600;
@@ -98,6 +103,7 @@ private:
     QString _portName;
     QString _portDisplayName;
     bool _usbDirect = false;
+    bool _forceDtrLow = false;
 };
 
 /*===========================================================================*/
