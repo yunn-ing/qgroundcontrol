@@ -10,7 +10,9 @@
 | `02-architecture.md` | 软件架构、代码组织、模块职责 |
 | `03-development-phases.md` | 开发阶段(D0–D9 / A01–A14)、团队任务拆分、Git 分支规则 |
 | `04-acceptance-and-testing.md` | 验收流程、测试用例 |
+| `05-risks.md` | 风险清单(代码层 / 禁止改动文件 / 硬件链路 / 系统安全) |
 | `agents/A01-baseline-audit.md` | A01 代码基线审计 Agent 完整提示词 |
+| `agents/A01-baseline-audit-RESULT.md` | A01 审计结论(代码地图 + 14 问定位) |
 | `agents/A02-flrc-link.md` | A02 FLRC Serial Link Agent 完整提示词 |
 
 ## 固定基线
