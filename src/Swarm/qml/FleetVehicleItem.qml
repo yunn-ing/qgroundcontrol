@@ -79,14 +79,6 @@ Rectangle {
         return spd.valueString + " " + spd.units
     }
 
-    // Clicking anywhere on the row toggles selection (multi-select). The checkbox
-    // sits on top of this MouseArea and consumes its own clicks, so both the row
-    // click and the checkbox perform the same toggle action.
-    QGCMouseArea {
-        anchors.fill:   parent
-        onClicked:      panel.toggleSelect(vehicle.id)
-    }
-
     GridLayout {
         anchors.fill:           parent
         anchors.leftMargin:     ScreenTools.defaultFontPixelWidth / 2
@@ -158,5 +150,11 @@ Rectangle {
             Layout.fillWidth:       false
             text:                   root.speedText()
         }
+    }
+
+    // Click target on top: clicking anywhere on the row toggles selection.
+    QGCMouseArea {
+        anchors.fill:   parent
+        onClicked:      panel.toggleSelect(vehicle.id)
     }
 }
