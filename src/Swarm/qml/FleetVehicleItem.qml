@@ -20,12 +20,9 @@ import QGroundControl.ScreenTools
 // delegates selection to the owning FleetPanel (which owns the selection state
 // via MultiVehicleManager.selectedVehicles).
 //
-// A07: the row distinguishes the two selection concepts:
-//   - activeVehicle    (single main view)    -> green border + highlighted/bold
-//                                               row, set by clicking anywhere on
-//                                               the row except the checkbox.
-//   - selectedVehicles (fleet execution set) -> blue border + checked checkbox,
-//                                               toggled by the checkbox.
+// Selection: clicking anywhere on the row toggles this vehicle in/out of the
+// fleet execution set (selectedVehicles). The row and the checkbox indicator
+// are both driven by the single _selected state, so they always stay in sync.
 
 Rectangle {
     id: root
@@ -33,20 +30,33 @@ Rectangle {
     required property var vehicle     ///< Vehicle object from MultiVehicleManager.vehicles
     required property var panel       ///< FleetPanel owning selection helpers and column widths
 
-    property bool isSelected: {
-        if (!vehicle) return false;
+    // Selected state, explicitly refreshed whenever selectedVehicles changes so
+    // we never rely on implicit QML binding dependency tracking (which is fragile
+    // through QmlObjectListModel get()).
+    property bool _selected: false
+
+    function refreshSelected() {
+        _selected = false
+        if (!vehicle) return
         for (var i = 0; i < QGroundControl.multiVehicleManager.selectedVehicles.count; i++) {
-            if (QGroundControl.multiVehicleManager.selectedVehicles.get(i).id === vehicle.id) return true;
+            if (QGroundControl.multiVehicleManager.selectedVehicles.get(i).id === vehicle.id) {
+                _selected = true
+                return
+            }
         }
-        return false;
     }
 
-    QGCPalette { id: qgcPal; colorGroupEnabled: enabled }
+    Connections {
+        target: QGroundControl.multiVehicleManager.selectedVehicles
+        function onCountChanged() { root.refreshSelected() }
+    }
+
+    Component.onCompleted: refreshSelected()
 
     radius:         ScreenTools.defaultFontPixelHeight / 4
-    color:          isSelected ? qgcPal.buttonHighlight : "transparent"
-    border.width:   isSelected ? 2 : 0
-    border.color:   qgcPal.colorBlue
+    color:          _selected ? "#cce0ff" : "transparent"    // light blue tint
+    border.width:   _selected ? 2 : 0
+    border.color:   "#1a73e8"                                // clear blue
 
     function nameText() {
         if (!vehicle) return ""
@@ -93,13 +103,13 @@ Rectangle {
             Layout.preferredHeight: ScreenTools.defaultFontPixelHeight
             Layout.fillWidth:       false
             radius:                 3
-            color:                  root.isSelected ? qgcPal.colorBlue : "transparent"
+            color:                  root._selected ? "#1a73e8" : "transparent"
             border.width:           1
-            border.color:           qgcPal.text
+            border.color:           "#888888"
 
             Text {
                 anchors.centerIn:   parent
-                text:               root.isSelected ? "✓" : ""
+                text:               root._selected ? "✓" : ""
                 color:              "white"
                 font.pixelSize:     ScreenTools.defaultFontPixelHeight * 0.75
             }
@@ -110,7 +120,7 @@ Rectangle {
             Layout.fillWidth:       false
             text:                   root.nameText()
             elide:                  Text.ElideRight
-            font.bold:              root.isSelected
+            font.bold:              root._selected
         }
 
         QGCLabel {
@@ -152,9 +162,8 @@ Rectangle {
         }
     }
 
-    // Click target on top: clicking anywhere on the row toggles selection.
-    QGCMouseArea {
-        anchors.fill:   parent
-        onClicked:      panel.toggleSelect(vehicle.id)
+    // Tap anywhere on the row to toggle selection.
+    TapHandler {
+        onTapped: panel.toggleSelect(vehicle.id)
     }
 }
