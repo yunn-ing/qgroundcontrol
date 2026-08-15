@@ -27,6 +27,7 @@ import QGroundControl.FlightMap
 import QGroundControl.Palette
 import QGroundControl.ScreenTools
 import QGroundControl.Vehicle
+import QGroundControl.Swarm
 
 // This is the ui overlay layer for the widgets/tools for Fly View
 Item {
@@ -212,6 +213,20 @@ Item {
         visible:            !ScreenTools.isTinyScreen && QGroundControl.corePlugin.options.flyView.showMapScale && !isViewer3DOpen && mapControl.pipState.state === mapControl.pipState.fullState
 
         property real topEdgeCenterInset: visible ? y + height : 0
+    }
+
+    // Fleet multi-vehicle panel (A06). Sits below the map scale, to the right of
+    // the tool strip, above the bottom-right row. Reuses MultiVehicleManager
+    // selection state; see src/Swarm/qml/FleetPanel.qml.
+    FleetPanel {
+        anchors.left:           toolStrip.right
+        anchors.leftMargin:     _toolsMargin
+        anchors.top:            mapScale.bottom
+        anchors.topMargin:      _toolsMargin
+        anchors.bottom:         bottomRightRowLayout.top
+        anchors.bottomMargin:   _toolsMargin
+        z:                      QGroundControl.zOrderWidgets
+        visible:                !QGroundControl.videoManager.fullScreen
     }
 
     Loader {
