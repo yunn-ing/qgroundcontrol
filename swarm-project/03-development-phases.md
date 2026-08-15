@@ -49,8 +49,8 @@ Software PASS + Hardware PASS  →  System Integration
 | 编号 | 任务 | 分支 | 状态 |
 | --- | --- | --- | --- |
 | A01 | QGC 代码基线审计 | `research/qgc-baseline` | ✅ 完成 |
-| A02 | Serial / Endpoint 集成(Force DTR Low) | `feat/flrc-link` | 冻结(code review PASS,待硬件验收) |
-| A03 | Link Endpoint / Transport 状态 UI | `feat/flrc-link-ui` | 下一步 |
+| A02 | Generic Radio Serial Link(Force DTR Low) | `feat/flrc-link` | 冻结(code review PASS,待硬件验收) |
+| A03 | Radio Link Status UI | `feat/flrc-link-ui` | 下一步 |
 | A04S | 4-UAV MAVLink 模拟器 + 故障注入 | `feat/swarm-sim` | 与 A03 并行 |
 | A05S | MultiVehicle 验证(模拟) | `test/multi-vehicle` | A04S 后 |
 | A06 | Fleet 多机 UI | `feat/fleet-panel` | A05S 后 |
@@ -61,6 +61,7 @@ Software PASS + Hardware PASS  →  System Integration
 | A10 | Group Mission | `feat/swarm-mission` | A09 后 |
 | A11 | Advanced Health / Fault Injection | `feat/swarm-health-adv` | A09 后 |
 | A12 | ZLSN2018 Transport Integration(配置优先) | `feat/zlsn2018` | 硬件明确后 |
+| A12B | BAYCKRC 916 Radio Profile(可选) | `feat/radio-916` | 硬件明确后 |
 | V2 | Leader/Follower 编队 | `feat/formation` | V1 全 PASS 后 |
 
 ## 关键顺序调整

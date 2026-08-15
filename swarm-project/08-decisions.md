@@ -82,3 +82,9 @@
 - **决策**:冻结带宽管理为正式需求,定义 CRITICAL/NORMAL/LOW 消息档、流量控制、FIFO 监控、四链路并发测试。
 - **依据**:FLRC 实测 goodput 有限,带宽会比 UI 更早成为四机瓶颈。
 - **状态**:Adopted。
+
+## D-017 FLRC 降级为 Radio Backend(抽象化)
+- **决策**:QGC 业务层只认识 `RADIO-n` / `DataLink-n`,不认识 2.4G/916M/FLRC/GFSK。FLRC 从业务概念降级为一种 Radio Backend;底层继续复用 SerialLink/TCPLink/UDPLink,不新建 LinkInterface 子类。
+- **依据**:QGC 看到的是 MAVLink 字节流,不应感知物理频段;换频段(2.4G↔916M)时上层不应重写。
+- **影响**:新增 `RadioLinkIdentity` / `RadioBackendProfile` / `RadioLinkMetrics`;命名 FLRC→Radio;禁止业务层频段判断(如 `if(link->name().contains("FLRC"))` 属架构异味)。
+- **状态**:Adopted。

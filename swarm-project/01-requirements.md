@@ -5,15 +5,15 @@
 两条链路完全分离:
 
 - **原装 ELRS RC**:只负责人工遥控。
-- **4 条独立 FLRC 2.4G 半双工数传链路**:承载集群数据。
+- **4 条独立 Radio 数传链路**:承载集群数据。后端可换:2.4G FLRC / 916M / ZLSN2018,上层无感。
 
-四机最终是四条独立点对点数传链路:
+四机最终是四条独立点对点数传链路(逻辑身份 RADIO-n,不绑定物理频段):
 
 ```text
-FLRC-1 <-> PX4 UAV1
-FLRC-2 <-> PX4 UAV2
-FLRC-3 <-> PX4 UAV3
-FLRC-4 <-> PX4 UAV4
+RADIO-1 <-> PX4 UAV1
+RADIO-2 <-> PX4 UAV2
+RADIO-3 <-> PX4 UAV3
+RADIO-4 <-> PX4 UAV4
 ```
 
 ## 安全原则(可测试)
@@ -36,7 +36,7 @@ SwarmManager 停止对该 UAV 自动发控制命令
 
 这不是文档口号,是最终验收必须验证的行为。
 
-## FLRC UART 波特率(已与固件状态对齐)
+## Radio UART 波特率(已与固件状态对齐)
 
 ```text
 当前已验证集成波特率:115200
