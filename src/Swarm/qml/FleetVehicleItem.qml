@@ -16,13 +16,10 @@ import QGroundControl.Controls
 import QGroundControl.Palette
 import QGroundControl.ScreenTools
 
-// Single vehicle row for FleetPanel. Pure view: it renders one Vehicle and
-// delegates selection to the owning FleetPanel (which owns the selection state
-// via MultiVehicleManager.selectedVehicles).
-//
-// Selection: clicking anywhere on the row toggles this vehicle in/out of the
-// fleet execution set (selectedVehicles). The row and the checkbox indicator
-// are both driven by the single _selected state, so they always stay in sync.
+// Single vehicle row for FleetPanel. The QGCCheckBox is the selection control
+// (toggle in/out of selectedVehicles). The row background/border and the
+// checkbox are both driven by the single _selected state, kept in sync by
+// explicitly recomputing whenever selectedVehicles changes.
 
 Rectangle {
     id: root
@@ -30,19 +27,20 @@ Rectangle {
     required property var vehicle     ///< Vehicle object from MultiVehicleManager.vehicles
     required property var panel       ///< FleetPanel owning selection helpers and column widths
 
-    // Selected state, explicitly refreshed whenever selectedVehicles changes so
-    // we never rely on implicit QML binding dependency tracking (which is fragile
-    // through QmlObjectListModel get()).
     property bool _selected: false
 
     function refreshSelected() {
         _selected = false
-        if (!vehicle) return
-        for (var i = 0; i < QGroundControl.multiVehicleManager.selectedVehicles.count; i++) {
-            if (QGroundControl.multiVehicleManager.selectedVehicles.get(i).id === vehicle.id) {
-                _selected = true
-                return
+        if (vehicle) {
+            for (var i = 0; i < QGroundControl.multiVehicleManager.selectedVehicles.count; i++) {
+                if (QGroundControl.multiVehicleManager.selectedVehicles.get(i).id === vehicle.id) {
+                    _selected = true
+                    break
+                }
             }
+        }
+        if (checkBox) {
+            checkBox.checked = _selected
         }
     }
 
@@ -54,9 +52,9 @@ Rectangle {
     Component.onCompleted: refreshSelected()
 
     radius:         ScreenTools.defaultFontPixelHeight / 4
-    color:          _selected ? "#cce0ff" : "transparent"    // light blue tint
+    color:          _selected ? "#cce0ff" : "transparent"
     border.width:   _selected ? 2 : 0
-    border.color:   "#1a73e8"                                // clear blue
+    border.color:   "#1a73e8"
 
     function nameText() {
         if (!vehicle) return ""
@@ -98,20 +96,16 @@ Rectangle {
         columnSpacing:  panel.colW.spacing
         rowSpacing:     0
 
-        Rectangle {
+        QGCCheckBox {
+            id:                 checkBox
             Layout.preferredWidth:  panel.colW.check
-            Layout.preferredHeight: ScreenTools.defaultFontPixelHeight
             Layout.fillWidth:       false
-            radius:                 3
-            color:                  root._selected ? "#1a73e8" : "transparent"
-            border.width:           1
-            border.color:           "#888888"
-
-            Text {
-                anchors.centerIn:   parent
-                text:               root._selected ? "✓" : ""
-                color:              "white"
-                font.pixelSize:     ScreenTools.defaultFontPixelHeight * 0.75
+            onClicked: {
+                if (checkBox.checked) {
+                    QGroundControl.multiVehicleManager.selectVehicle(vehicle.id)
+                } else {
+                    QGroundControl.multiVehicleManager.deselectVehicle(vehicle.id)
+                }
             }
         }
 
@@ -160,10 +154,5 @@ Rectangle {
             Layout.fillWidth:       false
             text:                   root.speedText()
         }
-    }
-
-    // Tap anywhere on the row to toggle selection.
-    TapHandler {
-        onTapped: panel.toggleSelect(vehicle.id)
     }
 }
