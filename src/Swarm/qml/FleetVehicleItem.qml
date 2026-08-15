@@ -33,7 +33,6 @@ Rectangle {
     required property var vehicle     ///< Vehicle object from MultiVehicleManager.vehicles
     required property var panel       ///< FleetPanel owning selection helpers and column widths
 
-    property bool isActive:   vehicle ? (QGroundControl.multiVehicleManager.activeVehicle === vehicle) : false
     property bool isSelected: {
         if (!vehicle) return false;
         for (var i = 0; i < panel.selectedVehicles.count; i++) {
@@ -43,9 +42,9 @@ Rectangle {
     }
 
     radius:         ScreenTools.defaultFontPixelHeight / 4
-    color:          isActive ? qgcPal.buttonHighlight : (isSelected ? qgcPal.windowShade : "transparent")
-    border.width:   isActive || isSelected ? 2 : 0
-    border.color:   isActive ? qgcPal.colorGreen : qgcPal.colorBlue
+    color:          isSelected ? qgcPal.buttonHighlight : "transparent"
+    border.width:   isSelected ? 2 : 0
+    border.color:   qgcPal.colorBlue
 
     QGCPalette { id: qgcPal; colorGroupEnabled: enabled }
 
@@ -80,13 +79,12 @@ Rectangle {
         return spd.valueString + " " + spd.units
     }
 
-    // Single-select (A07): clicking anywhere on the row other than the checkbox
-    // makes this vehicle the active main-view vehicle. The checkbox sits on top
-    // of this MouseArea and consumes its own clicks, so multi-select keeps working
-    // independently of activeVehicle.
+    // Clicking anywhere on the row toggles selection (multi-select). The checkbox
+    // sits on top of this MouseArea and consumes its own clicks, so both the row
+    // click and the checkbox perform the same toggle action.
     QGCMouseArea {
         anchors.fill:   parent
-        onClicked:      panel.activateVehicle(vehicle.id)
+        onClicked:      panel.toggleSelect(vehicle.id)
     }
 
     GridLayout {
@@ -110,7 +108,7 @@ Rectangle {
             Layout.fillWidth:       false
             text:                   root.nameText()
             elide:                  Text.ElideRight
-            font.bold:              root.isActive
+            font.bold:              root.isSelected
         }
 
         QGCLabel {
