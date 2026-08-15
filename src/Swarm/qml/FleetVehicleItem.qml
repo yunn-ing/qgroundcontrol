@@ -35,18 +35,19 @@ Rectangle {
 
     property bool isSelected: {
         if (!vehicle) return false;
-        for (var i = 0; i < panel.selectedVehicles.count; i++) {
-            if (panel.selectedVehicles.get(i).id === vehicle.id) return true;
+        var sel = QGroundControl.multiVehicleManager.selectedVehicles;
+        for (var i = 0; i < sel.count; i++) {
+            if (sel.get(i).id === vehicle.id) return true;
         }
         return false;
     }
+
+    QGCPalette { id: qgcPal; colorGroupEnabled: enabled }
 
     radius:         ScreenTools.defaultFontPixelHeight / 4
     color:          isSelected ? qgcPal.buttonHighlight : "transparent"
     border.width:   isSelected ? 2 : 0
     border.color:   qgcPal.colorBlue
-
-    QGCPalette { id: qgcPal; colorGroupEnabled: enabled }
 
     function nameText() {
         if (!vehicle) return ""
