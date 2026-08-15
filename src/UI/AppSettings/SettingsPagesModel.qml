@@ -63,6 +63,13 @@ ListModel {
     }
 
     ListElement {
+        name: qsTr("Link Status")
+        url: "qrc:/qml/QGroundControl/AppSettings/LinkStatusSettings.qml"
+        iconUrl: "qrc:/InstrumentValueIcons/link.svg"
+        pageVisible: function() { return true }
+    }
+
+    ListElement {
         name: qsTr("Maps")
         url: "qrc:/qml/QGroundControl/AppSettings/MapSettings.qml"
         iconUrl: "qrc:/InstrumentValueIcons/globe.svg"

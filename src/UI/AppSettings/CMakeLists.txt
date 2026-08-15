@@ -12,6 +12,7 @@ qt_add_qml_module(AppSettingsModule
         GeneralSettings.qml
         HelpSettings.qml
         LinkSettings.qml
+        LinkStatusSettings.qml
         LogReplaySettings.qml
         MapSettings.qml
         MockLink.qml
