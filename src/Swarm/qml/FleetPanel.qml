@@ -16,12 +16,16 @@ import QGroundControl.Controls
 import QGroundControl.Palette
 import QGroundControl.ScreenTools
 
-// Fleet multi-vehicle panel (A06).
+// Fleet multi-vehicle panel (A06 + A07).
 //
-// Lists every vehicle known to MultiVehicleManager and supports multi-select by
-// reusing the manager's own selectedVehicles model (no second selection state is
-// kept here). Each row shows: selection checkbox, name, sysid, battery %, GPS
-// status, flight mode, altitude and ground speed.
+// Lists every vehicle known to MultiVehicleManager and reuses the manager's own
+// selection state (no second selection data is kept here). Two concepts are
+// deliberately kept separate:
+//   - activeVehicle    (single main view): set by clicking a row (non-checkbox).
+//   - selectedVehicles (fleet execution set): toggled by the checkbox.
+//
+// Each row shows: selection checkbox, name, sysid, battery %, GPS status,
+// flight mode, altitude and ground speed.
 //
 // This panel intentionally shows no RF / RSSI / LQ (see swarm-project decisions).
 
@@ -86,6 +90,17 @@ Rectangle {
 
     function clearSelection() {
         QGroundControl.multiVehicleManager.deselectAllVehicles()
+    }
+
+    // Single-select (A07): make one vehicle the active main-view vehicle.
+    // activeVehicle is a Q_PROPERTY with a WRITE method (setActiveVehicle), so it
+    // is assigned through property syntax from QML; setActiveVehicle() itself is
+    // not Q_INVOKABLE.
+    function activateVehicle(vehicleId) {
+        var vehicle = QGroundControl.multiVehicleManager.getVehicleById(vehicleId)
+        if (vehicle && QGroundControl.multiVehicleManager.activeVehicle !== vehicle) {
+            QGroundControl.multiVehicleManager.activeVehicle = vehicle
+        }
     }
 
     ColumnLayout {

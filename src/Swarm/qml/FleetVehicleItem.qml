@@ -19,16 +19,27 @@ import QGroundControl.ScreenTools
 // Single vehicle row for FleetPanel. Pure view: it renders one Vehicle and
 // delegates selection to the owning FleetPanel (which owns the selection state
 // via MultiVehicleManager.selectedVehicles).
+//
+// A07: the row distinguishes the two selection concepts:
+//   - activeVehicle    (single main view)    -> green border + highlighted/bold
+//                                               row, set by clicking anywhere on
+//                                               the row except the checkbox.
+//   - selectedVehicles (fleet execution set) -> blue border + checked checkbox,
+//                                               toggled by the checkbox.
 
-GridLayout {
+Rectangle {
     id: root
-
-    columns:        8
-    columnSpacing:  panel.colW.spacing
-    rowSpacing:     0
 
     required property var vehicle     ///< Vehicle object from MultiVehicleManager.vehicles
     required property var panel       ///< FleetPanel owning selection helpers and column widths
+
+    property bool isActive:   vehicle ? (QGroundControl.multiVehicleManager.activeVehicle === vehicle) : false
+    property bool isSelected: vehicle ? panel.vehicleSelected(vehicle.id) : false
+
+    radius:         ScreenTools.defaultFontPixelHeight / 4
+    color:          isActive ? qgcPal.buttonHighlight : (isSelected ? qgcPal.windowShade : "transparent")
+    border.width:   isActive || isSelected ? 2 : 0
+    border.color:   isActive ? qgcPal.colorGreen : qgcPal.colorBlue
 
     QGCPalette { id: qgcPal; colorGroupEnabled: enabled }
 
@@ -63,55 +74,75 @@ GridLayout {
         return spd.valueString + " " + spd.units
     }
 
-    QGCCheckBox {
-        Layout.preferredWidth:  panel.colW.check
-        Layout.fillWidth:       false
-        checked:                vehicle ? panel.vehicleSelected(vehicle.id) : false
-        onClicked:              panel.toggleSelect(vehicle.id)
+    // Single-select (A07): clicking anywhere on the row other than the checkbox
+    // makes this vehicle the active main-view vehicle. The checkbox sits on top
+    // of this MouseArea and consumes its own clicks, so multi-select keeps working
+    // independently of activeVehicle.
+    QGCMouseArea {
+        anchors.fill:   parent
+        onClicked:      panel.activateVehicle(vehicle.id)
     }
 
-    QGCLabel {
-        Layout.preferredWidth:  panel.colW.name
-        Layout.fillWidth:       false
-        text:                   root.nameText()
-        elide:                  Text.ElideRight
-    }
+    GridLayout {
+        anchors.fill:           parent
+        anchors.leftMargin:     ScreenTools.defaultFontPixelWidth / 2
+        anchors.rightMargin:    ScreenTools.defaultFontPixelWidth / 2
 
-    QGCLabel {
-        Layout.preferredWidth:  panel.colW.sysId
-        Layout.fillWidth:       false
-        text:                   vehicle ? vehicle.id : ""
-    }
+        columns:        8
+        columnSpacing:  panel.colW.spacing
+        rowSpacing:     0
 
-    QGCLabel {
-        Layout.preferredWidth:  panel.colW.battery
-        Layout.fillWidth:       false
-        text:                   root.batteryText()
-    }
+        QGCCheckBox {
+            Layout.preferredWidth:  panel.colW.check
+            Layout.fillWidth:       false
+            checked:                vehicle ? panel.vehicleSelected(vehicle.id) : false
+            onClicked:              panel.toggleSelect(vehicle.id)
+        }
 
-    QGCLabel {
-        Layout.preferredWidth:  panel.colW.gps
-        Layout.fillWidth:       false
-        text:                   root.gpsText()
-        elide:                  Text.ElideRight
-    }
+        QGCLabel {
+            Layout.preferredWidth:  panel.colW.name
+            Layout.fillWidth:       false
+            text:                   root.nameText()
+            elide:                  Text.ElideRight
+            font.bold:              root.isActive
+        }
 
-    QGCLabel {
-        Layout.preferredWidth:  panel.colW.mode
-        Layout.fillWidth:       false
-        text:                   vehicle ? vehicle.flightMode : ""
-        elide:                  Text.ElideRight
-    }
+        QGCLabel {
+            Layout.preferredWidth:  panel.colW.sysId
+            Layout.fillWidth:       false
+            text:                   vehicle ? vehicle.id : ""
+        }
 
-    QGCLabel {
-        Layout.preferredWidth:  panel.colW.altitude
-        Layout.fillWidth:       false
-        text:                   root.altitudeText()
-    }
+        QGCLabel {
+            Layout.preferredWidth:  panel.colW.battery
+            Layout.fillWidth:       false
+            text:                   root.batteryText()
+        }
 
-    QGCLabel {
-        Layout.preferredWidth:  panel.colW.speed
-        Layout.fillWidth:       false
-        text:                   root.speedText()
+        QGCLabel {
+            Layout.preferredWidth:  panel.colW.gps
+            Layout.fillWidth:       false
+            text:                   root.gpsText()
+            elide:                  Text.ElideRight
+        }
+
+        QGCLabel {
+            Layout.preferredWidth:  panel.colW.mode
+            Layout.fillWidth:       false
+            text:                   vehicle ? vehicle.flightMode : ""
+            elide:                  Text.ElideRight
+        }
+
+        QGCLabel {
+            Layout.preferredWidth:  panel.colW.altitude
+            Layout.fillWidth:       false
+            text:                   root.altitudeText()
+        }
+
+        QGCLabel {
+            Layout.preferredWidth:  panel.colW.speed
+            Layout.fillWidth:       false
+            text:                   root.speedText()
+        }
     }
 }
