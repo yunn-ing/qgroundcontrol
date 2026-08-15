@@ -43,6 +43,7 @@
 #include "ToolStripActionList.h"
 #include "VideoManager.h"
 #include "MultiVehicleManager.h"
+#include "SwarmManager.h"
 #include "QGCLoggingCategory.h"
 #ifndef QGC_NO_SERIAL_LINK
 #include "GPSManager.h"
@@ -116,6 +117,7 @@ QGroundControlQmlGlobal::QGroundControlQmlGlobal(QObject *parent)
     , _videoManager(VideoManager::instance())
     , _linkManager(LinkManager::instance())
     , _multiVehicleManager(MultiVehicleManager::instance())
+    , _swarmManager(SwarmManager::instance())
     , _settingsManager(SettingsManager::instance())
     , _corePlugin(QGCCorePlugin::instance())
     , _globalPalette(new QGCPalette(this))
