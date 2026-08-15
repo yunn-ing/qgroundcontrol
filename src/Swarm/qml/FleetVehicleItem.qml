@@ -34,7 +34,13 @@ Rectangle {
     required property var panel       ///< FleetPanel owning selection helpers and column widths
 
     property bool isActive:   vehicle ? (QGroundControl.multiVehicleManager.activeVehicle === vehicle) : false
-    property bool isSelected: vehicle ? panel.vehicleSelected(vehicle.id) : false
+    property bool isSelected: {
+        if (!vehicle) return false;
+        for (var i = 0; i < panel.selectedVehicles.count; i++) {
+            if (panel.selectedVehicles.get(i).id === vehicle.id) return true;
+        }
+        return false;
+    }
 
     radius:         ScreenTools.defaultFontPixelHeight / 4
     color:          isActive ? qgcPal.buttonHighlight : (isSelected ? qgcPal.windowShade : "transparent")
@@ -95,7 +101,7 @@ Rectangle {
         QGCCheckBox {
             Layout.preferredWidth:  panel.colW.check
             Layout.fillWidth:       false
-            checked:                vehicle ? panel.vehicleSelected(vehicle.id) : false
+            checked:                root.isSelected
             onClicked:              panel.toggleSelect(vehicle.id)
         }
 
