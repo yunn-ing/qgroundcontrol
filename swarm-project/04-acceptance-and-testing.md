@@ -9,46 +9,83 @@ Agent开发
    ↓
 提交 Commit
    ↓
-把 Diff 发给我(技术负责人)
+把 Diff 发给集成负责人
    ↓
 Code Review
    ↓
-给你 Test Case
+给 Test Case
    ↓
 实际测试
    ↓
 PASS
    ↓
-Merge
+Merge 回 INTEGRATION_HEAD
 ```
 
 任何一步失败:**不 Merge**。
 
-## A02 完成后的测试用例(FLRC Serial Link)
+## 双轨验收
 
-测试对象:`USB-UART → FLRC Ground Module`(不接飞机)。
-
-构建/启动:
-
-```bat
-git switch feat/flrc-link
-cmake --build build
-build\Debug\QGroundControl.exe
+```text
+Software Track:用 4-UAV MAVLink 模拟器(tools/swarm_sim/)验证上层逻辑
+Hardware Track:用真实 FLRC 硬件验证无线链路
+最终:System Integration = Software PASS + Hardware PASS
 ```
 
-| 编号 | 操作 | 预期 |
-| --- | --- | --- |
-| T02-01 | 未插 USB-UART,进入 Application Settings → Comm Links | QGC 正常运行,不崩溃 |
-| T02-02 | 插 USB-UART,记录 COM?,创建 FLRC-1 / Serial / COM? / 460800 | 保存成功 |
-| T02-03 | Connect | Connected,无闪退,无串口异常 |
-| T02-04 | Disconnect | 正常断开,可再次连接 |
-| T02-05 | 连接状态下物理拔 USB | QGC 不崩溃,Link 进入 Disconnected/Error,其他 UI 正常 |
-| T02-06 | 重新插 USB | COM 重新出现,重新 Connect 成功 |
+软件功能验收不依赖四套 FLRC 硬件,用模拟器注入 HEARTBEAT/遥测/ACK/故障即可。
 
-通过标准:`6 / 6 PASS` 后才合并。
+---
 
-## D1 + D2 第一版目标
+## A02 验收测试(FLRC Serial Link / Force DTR Low)
 
-> 让 QGC 创建名为 `FLRC-1` 的 Serial Link,使用 USB-UART + 460800 + 8N1 + No Flow Control + Force DTR Low,能够稳定 Connect / Disconnect / 拔插恢复。
+测试对象:`USB-UART → 地面 FLRC 模块`(不接机载 FLRC,不接 PX4)。
 
-第一批只碰 `src/Comms/SerialLink.h` / `SerialLink.cc` 及对应 QML 配置项。
+**波特率注意**:当前 FLRC 已验证集成波特率是 **115200**(不是 460800,460800 是未来目标)。
+
+### T02-01 基本回归
+不插 USB-UART 启动 QGC。预期:正常启动,Comm Links / Fly 正常,无崩溃。
+
+### T02-02 配置持久化
+插 USB-UART,建 `FLRC-1 / Serial / COM? / 115200`,`Advanced Settings → Force DTR Low = ON`。彻底退出重启,确认 Name/Port/Baud(115200)/Force DTR Low 四项都保留。
+
+### T02-03 Connect
+Connect,观察 30s。预期:不崩溃,串口打开。当前无 PX4 → 无 Vehicle 属正常。
+
+### T02-04 连续连接
+Connect/Disconnect 连续 5 次,必须 5/5 成功。
+
+### T02-05 物理拔插
+Connected 状态下拔 USB,预期 QGC 不崩溃、Link 掉线、UI 正常;重新插入后能恢复 Connect。
+
+### T02-06 普通 Serial 回归
+建 `NormalSerial`,Force DTR Low=OFF,确认可创建/保存/连接,证明未破坏原 QGC 串口。
+
+通过标准:`6 / 6 PASS` 才 merge。
+
+### 可选 T02-07(非硬性)
+逻辑分析仪/万用表:Force DTR Low OFF → DTR HIGH;ON → DTR LOW。
+
+---
+
+## A02 硬件验收回传格式
+
+```text
+A02 Hardware Acceptance
+Commit: e653129fcc0e7183818699abb2e37fe5817949d5
+USB-UART 型号：
+COM：COMx
+Ground FLRC 型号：
+T02-01 QGC启动                    PASS / FAIL
+T02-02 配置持久化                 PASS / FAIL
+T02-03 FLRC Connect               PASS / FAIL
+T02-04 5次Connect/Disconnect      PASS / FAIL
+T02-05 USB拔插恢复                PASS / FAIL
+T02-06 Normal Serial回归          PASS / FAIL
+异常现象：无 / 描述
+```
+
+---
+
+## 软件轨验收(后续 A03 起)
+
+用 `tools/swarm_sim/` 的 4-UAV 模拟器 + 故障注入验证 Fleet UI / Selection / SwarmManager / Group Command / Health,不依赖真实 FLRC。具体 Test Case 由每个 Agent 交付时给出。

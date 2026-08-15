@@ -7,7 +7,8 @@
 
 - 任务编号:A02
 - 任务名称:FLRC Serial Link / Force DTR Low
-- 基线:swarm-qgc-base-5.0
+- UPSTREAM_BASE:`8bff9e5e31ddf6fd8604a2266acd49cb39e638e2`
+- WORKING_BASE:`swarm-qgc-base-5.0`(当前 INTEGRATION_HEAD,见 03-development-phases.md)
 - 必须新建分支:`feat/flrc-link`(禁止直接修改 base)
 
 ## 目标(一句话)
@@ -28,10 +29,22 @@ USB-UART → SerialLink → MAVLinkProtocol → MultiVehicleManager → Vehicle
 - 不修改 MAVLinkProtocol / Vehicle / MultiVehicleManager
 - 不创建新 MAVLink parser
 - 不大改 SerialLink 线程模型
+- **不硬编码波特率(460800 或 115200 都不硬编码)**
 
 ## 功能需求冻结
 
-Serial Link 配置:Name=FLRC-1 / Port=COMx / Baud=460800 / 8N1 / No Flow Control / Force DTR Low=ON|OFF
+Serial Link 配置:
+
+```text
+Name            FLRC-1
+Port            COMx
+Baud            115200(当前验证值;460800 是未来目标,只改配置不改架构)
+Data            8 bit
+Parity          None
+Stop            1
+Flow Control    None
+Force DTR Low   ON / OFF
+```
 
 Force DTR Low 语义:
 
@@ -59,7 +72,7 @@ void forceDtrLowChanged(bool forceDtrLow);
 _port->setDataTerminalReady(!_serialConfig->forceDtrLow());
 ```
 
-核心原则:不硬编码端口判断(`if portName=="COM7"` 这种会返工)。
+核心原则:不硬编码端口/波特率判断。
 
 ## 交付要求(10 项)
 
@@ -76,4 +89,4 @@ _port->setDataTerminalReady(!_serialConfig->forceDtrLow());
 
 ## 验收测试
 
-见 `../04-acceptance-and-testing.md` 的 T02-01 ~ T02-06,`6/6 PASS` 才 merge。
+见 `../04-acceptance-and-testing.md` 的 T02-01 ~ T02-06,`6/6 PASS` 才 merge。波特率用 **115200**。
