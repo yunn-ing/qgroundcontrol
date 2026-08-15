@@ -175,25 +175,10 @@ void SwarmManager::_runSimpleCommand(const std::function<void(Vehicle*)>& comman
 
 void SwarmManager::_vehicleAdded(Vehicle* vehicle)
 {
-    if (!vehicle) {
-        return;
-    }
-
-    const int vehicleId = vehicle->id();
-
-    // Confirm arm/disarm via the vehicle's armedChanged signal so arm/disarm state
-    // transitions Sent -> Success on real telemetry feedback rather than a blind timer.
-    (void) connect(vehicle, &Vehicle::armedChanged, this, [this, vehicleId](bool armed) {
-        const auto it = _pendingArmState.find(vehicleId);
-        if (it == _pendingArmState.end()) {
-            return;
-        }
-
-        if (armed == it.value()) {
-            _pendingArmState.remove(vehicleId);
-            _setVehicleExecState(vehicleId, ExecSuccess);
-        }
-    });
+    // Per-vehicle armedChanged confirmation caused a segfault; disabled for now.
+    // Arm/disarm state is still tracked via the ACK timeout timer (_ackTimeout).
+    // Revisit in A09 with a slot-based approach.
+    Q_UNUSED(vehicle);
 }
 
 void SwarmManager::_vehicleRemoved(Vehicle* vehicle)
