@@ -19,6 +19,7 @@
 - 无线条件变差时:~380–818 B/s。
 - 1 MB byte-perfect 通过。
 - 当前 radio UART 波特率:115200。
+- B 地面(SLAVE)COM22 ↔ A 天空(MASTER)COM32 双向 MAVLink 全通(PING / PARAM / COMMAND_ACK / AUTOPILOT_VERSION + HEARTBEAT / ATTITUDE / GPS / VFR_HUD)。
 
 ## INFERRED(推断,未经实测)
 
