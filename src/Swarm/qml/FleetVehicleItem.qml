@@ -35,9 +35,8 @@ Rectangle {
 
     property bool isSelected: {
         if (!vehicle) return false;
-        var sel = QGroundControl.multiVehicleManager.selectedVehicles;
-        for (var i = 0; i < sel.count; i++) {
-            if (sel.get(i).id === vehicle.id) return true;
+        for (var i = 0; i < QGroundControl.multiVehicleManager.selectedVehicles.count; i++) {
+            if (QGroundControl.multiVehicleManager.selectedVehicles.get(i).id === vehicle.id) return true;
         }
         return false;
     }
