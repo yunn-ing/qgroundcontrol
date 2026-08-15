@@ -96,11 +96,21 @@ Rectangle {
         columnSpacing:  panel.colW.spacing
         rowSpacing:     0
 
-        QGCCheckBox {
+        Rectangle {
             Layout.preferredWidth:  panel.colW.check
+            Layout.preferredHeight: ScreenTools.defaultFontPixelHeight
             Layout.fillWidth:       false
-            checked:                root.isSelected
-            onClicked:              panel.toggleSelect(vehicle.id)
+            radius:                 3
+            color:                  root.isSelected ? qgcPal.colorBlue : "transparent"
+            border.width:           1
+            border.color:           qgcPal.text
+
+            Text {
+                anchors.centerIn:   parent
+                text:               root.isSelected ? "✓" : ""
+                color:              "white"
+                font.pixelSize:     ScreenTools.defaultFontPixelHeight * 0.75
+            }
         }
 
         QGCLabel {
