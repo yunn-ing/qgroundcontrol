@@ -14,10 +14,9 @@
 #include "QmlObjectListModel.h"
 #include "Vehicle.h"
 
+#include <QtCore/QAbstractItemModel>
 #include <QtCore/qapplicationstatic.h>
 #include <QtQml/qqml.h>
-
-#include <functional>
 
 QGC_LOGGING_CATEGORY(SwarmManagerLog, "qgc.swarm.swarmmanager")
 
@@ -25,10 +24,7 @@ Q_APPLICATION_STATIC(SwarmManager, _swarmManagerInstance);
 
 SwarmManager::SwarmManager(QObject* parent)
     : QObject(parent)
-    , _ackTimeoutTimer(this)
 {
-    _ackTimeoutTimer.setSingleShot(true);
-    (void) connect(&_ackTimeoutTimer, &QTimer::timeout, this, &SwarmManager::_ackTimeout);
 }
 
 SwarmManager::~SwarmManager() = default;
@@ -58,15 +54,20 @@ void SwarmManager::init()
 
     if (_selectedVehicles) {
         (void) connect(_selectedVehicles, &QmlObjectListModel::countChanged, this, [this](int /*count*/) {
-            emit selectedCountChanged();
+            _updateSelection();
+        });
+        // QmlObjectListModel::clear() (deselectAllVehicles) emits modelReset, not
+        // countChanged, so selectedCount must refresh on both.
+        (void) connect(_selectedVehicles, &QAbstractItemModel::modelReset, this, [this]() {
+            _updateSelection();
         });
     }
 
-    // Surface the current state at init time (A01 audit step 2: read vehicles/selectedVehicles/activeVehicle).
+    _updateSelection();
+
     qCDebug(SwarmManagerLog) << "SwarmManager init"
                              << "vehicles=" << _multiVehicleManager->vehicles()->count()
-                             << "selected=" << (_selectedVehicles ? _selectedVehicles->count() : 0)
-                             << "active=" << (_multiVehicleManager->activeVehicle() ? _multiVehicleManager->activeVehicle()->id() : -1);
+                             << "selected=" << (_selectedVehicles ? _selectedVehicles->count() : 0);
 
     _initialized = true;
 }
@@ -97,99 +98,14 @@ void SwarmManager::clearSelection()
     }
 }
 
-void SwarmManager::armSelected()
-{
-    _runArmCommand(true);
-}
-
-void SwarmManager::disarmSelected()
-{
-    _runArmCommand(false);
-}
-
-void SwarmManager::pauseSelected()
-{
-    _runSimpleCommand([](Vehicle* vehicle) { vehicle->pauseVehicle(); });
-}
-
-void SwarmManager::rtlSelected()
-{
-    _runSimpleCommand([](Vehicle* vehicle) { vehicle->guidedModeRTL(false /* smartRTL */); });
-}
-
-void SwarmManager::landSelected()
-{
-    _runSimpleCommand([](Vehicle* vehicle) { vehicle->guidedModeLand(); });
-}
-
-int SwarmManager::execState(int vehicleId) const
-{
-    return static_cast<int>(_vehicleExecState.value(vehicleId, ExecIdle));
-}
-
-void SwarmManager::_runArmCommand(bool arm)
-{
-    if (!_selectedVehicles) {
-        return;
-    }
-
-    const int selectedCount = _selectedVehicles->count();
-    for (int i = 0; i < selectedCount; i++) {
-        Vehicle* const vehicle = qobject_cast<Vehicle*>(_selectedVehicles->get(i));
-        if (!vehicle) {
-            continue;
-        }
-
-        const int vehicleId = vehicle->id();
-        _pendingArmState.insert(vehicleId, arm);
-        _setVehicleExecState(vehicleId, ExecSent);
-        vehicle->setArmed(arm, true /* showError */);
-    }
-
-    if (selectedCount > 0) {
-        _ackTimeoutTimer.start(kAckTimeoutMs);
-    }
-}
-
-void SwarmManager::_runSimpleCommand(const std::function<void(Vehicle*)>& command)
-{
-    if (!_selectedVehicles) {
-        return;
-    }
-
-    const int selectedCount = _selectedVehicles->count();
-    for (int i = 0; i < selectedCount; i++) {
-        Vehicle* const vehicle = qobject_cast<Vehicle*>(_selectedVehicles->get(i));
-        if (!vehicle) {
-            continue;
-        }
-
-        _setVehicleExecState(vehicle->id(), ExecSent);
-        command(vehicle);
-    }
-
-    if (selectedCount > 0) {
-        _ackTimeoutTimer.start(kAckTimeoutMs);
-    }
-}
-
 void SwarmManager::_vehicleAdded(Vehicle* vehicle)
 {
-    // Per-vehicle armedChanged confirmation caused a segfault; disabled for now.
-    // Arm/disarm state is still tracked via the ACK timeout timer (_ackTimeout).
-    // Revisit in A09 with a slot-based approach.
     Q_UNUSED(vehicle);
 }
 
 void SwarmManager::_vehicleRemoved(Vehicle* vehicle)
 {
-    if (!vehicle) {
-        return;
-    }
-
-    const int vehicleId = vehicle->id();
-    _pendingArmState.remove(vehicleId);
-    _vehicleExecState.remove(vehicleId);
+    Q_UNUSED(vehicle);
 }
 
 void SwarmManager::_activeVehicleChanged(Vehicle* vehicle)
@@ -197,24 +113,7 @@ void SwarmManager::_activeVehicleChanged(Vehicle* vehicle)
     qCDebug(SwarmManagerLog) << "active vehicle changed" << (vehicle ? vehicle->id() : -1);
 }
 
-void SwarmManager::_setVehicleExecState(int vehicleId, ExecState state)
+void SwarmManager::_updateSelection()
 {
-    const ExecState previous = _vehicleExecState.value(vehicleId, ExecIdle);
-    if (previous == state) {
-        return;
-    }
-
-    _vehicleExecState.insert(vehicleId, state);
-    emit vehicleExecStateChanged(vehicleId, static_cast<int>(state));
-}
-
-void SwarmManager::_ackTimeout()
-{
-    const QList<int> pendingIds = _vehicleExecState.keys(ExecSent);
-    for (int vehicleId : pendingIds) {
-        _setVehicleExecState(vehicleId, ExecAckTimeout);
-    }
-
-    // Any arm/disarm confirmation which never matched the target is stale.
-    _pendingArmState.clear();
+    emit selectedCountChanged();
 }

@@ -21,6 +21,14 @@
 - 当前 radio UART 波特率:115200。
 - B 地面(SLAVE)COM22 ↔ A 天空(MASTER)COM32 双向 MAVLink 全通(PING / PARAM / COMMAND_ACK / AUTOPILOT_VERSION + HEARTBEAT / ATTITUDE / GPS / VFR_HUD)。
 
+### QGC 通信丢失行为(swarm_sim 故障注入实测,A04S/A05S)
+
+- `mute`(完全静默,停止所有消息)→ QGC `VehicleLinkManager::communicationLost` 约 3.5s 后置 true → Vehicle 显示失联。
+- `heartbeat off`(只停 HEARTBEAT,姿态/GPS/位置仍在发)→ QGC **不判定失联**。根因:`VehicleLinkManager::mavlinkMessageReceived` 对任何 MAVLink 消息都执行 `heartbeatElapsedTimer.restart()`,所以 `communicationLost` 实际是"任何消息超时 3.5s",而非"HEARTBEAT 超时"。
+- `telemetry off`(只停遥测,HEARTBEAT 仍在发)→ QGC **不判定失联**,但 Vehicle 坐标/姿态停止更新(数据冻结)。
+
+> 结论(供 A11 SwarmHealthManager):QGC 原生 `communicationLost` 只能表达 "Transport 完全无消息",无法区分 "HeartbeatLost" 与 "TelemetryLost"。A11 要实现 HeartbeatLost 判定,必须自己监听 HEARTBEAT(如 `MAVLinkProtocol::vehicleHeartbeatInfo`),不能复用 `communicationLost`。
+
 ## INFERRED(推断,未经实测)
 
 - 四链路并发可能存在 RF 干扰/吞吐下降(未实测)。

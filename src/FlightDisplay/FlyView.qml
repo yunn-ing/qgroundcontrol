@@ -26,6 +26,7 @@ import QGroundControl.FlightMap
 import QGroundControl.Palette
 import QGroundControl.ScreenTools
 import QGroundControl.Vehicle
+import QGroundControl.Swarm
 
 // 3D Viewer modules
 import Viewer3D
@@ -143,6 +144,18 @@ Item {
             z:                  _fullItemZorder + 2
             parentToolInsets:   widgetLayer.totalToolInsets
             mapControl:         _mapControl
+            visible:            !QGroundControl.videoManager.fullScreen
+        }
+
+        // Fleet multi-vehicle panel (A06/A07). Top-left, below the toolbar.
+        FleetPanel {
+            id:                 fleetPanel
+            anchors.left:       parent.left
+            anchors.top:        parent.top
+            anchors.margins:    _toolsMargin
+            width:              ScreenTools.defaultFontPixelWidth * 28
+            height:             Math.min(parent.height * 0.75, ScreenTools.defaultFontPixelHeight * 28)
+            z:                  QGroundControl.zOrderTopMost - 1
             visible:            !QGroundControl.videoManager.fullScreen
         }
 
