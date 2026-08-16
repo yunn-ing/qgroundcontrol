@@ -48,33 +48,65 @@ void SwarmManager::init()
     _multiVehicleManager = MultiVehicleManager::instance();
     _selectedVehicles = _multiVehicleManager->selectedVehicles();
 
-    (void) connect(_multiVehicleManager, &MultiVehicleManager::vehicleAdded,        this, &SwarmManager::_vehicleAdded);
-    (void) connect(_multiVehicleManager, &MultiVehicleManager::vehicleRemoved,      this, &SwarmManager::_vehicleRemoved);
-    (void) connect(_multiVehicleManager, &MultiVehicleManager::activeVehicleChanged, this, &SwarmManager::_activeVehicleChanged);
+    // Fleet size: vehicles model append/remove -> countChanged; clear -> modelReset.
+    if (QmlObjectListModel* const vehicles = _multiVehicleManager->vehicles()) {
+        (void) connect(vehicles, &QmlObjectListModel::countChanged, this, [this](int /*count*/) {
+            _updateFleet();
+        });
+        (void) connect(vehicles, &QAbstractItemModel::modelReset, this, [this]() {
+            _updateFleet();
+        });
+    }
 
+    // Selection: selectedVehicles append/remove -> countChanged; clear -> modelReset.
     if (_selectedVehicles) {
         (void) connect(_selectedVehicles, &QmlObjectListModel::countChanged, this, [this](int /*count*/) {
             _updateSelection();
         });
-        // QmlObjectListModel::clear() (deselectAllVehicles) emits modelReset, not
-        // countChanged, so selectedCount must refresh on both.
         (void) connect(_selectedVehicles, &QAbstractItemModel::modelReset, this, [this]() {
             _updateSelection();
         });
     }
 
+    _updateFleet();
     _updateSelection();
 
     qCDebug(SwarmManagerLog) << "SwarmManager init"
-                             << "vehicles=" << _multiVehicleManager->vehicles()->count()
-                             << "selected=" << (_selectedVehicles ? _selectedVehicles->count() : 0);
+                             << "vehicles=" << vehicleCount()
+                             << "selected=" << selectedCount();
 
     _initialized = true;
+}
+
+int SwarmManager::vehicleCount() const
+{
+    return (_multiVehicleManager && _multiVehicleManager->vehicles()) ? _multiVehicleManager->vehicles()->count() : 0;
 }
 
 int SwarmManager::selectedCount() const
 {
     return _selectedVehicles ? _selectedVehicles->count() : 0;
+}
+
+bool SwarmManager::allSelected() const
+{
+    const int count = vehicleCount();
+    return count > 0 && selectedCount() == count;
+}
+
+QVariantList SwarmManager::selectedSysIds() const
+{
+    QVariantList ids;
+    if (_selectedVehicles) {
+        const int count = _selectedVehicles->count();
+        ids.reserve(count);
+        for (int i = 0; i < count; i++) {
+            if (Vehicle* const vehicle = qobject_cast<Vehicle*>(_selectedVehicles->get(i))) {
+                ids.append(vehicle->id());
+            }
+        }
+    }
+    return ids;
 }
 
 void SwarmManager::selectAll()
@@ -98,22 +130,12 @@ void SwarmManager::clearSelection()
     }
 }
 
-void SwarmManager::_vehicleAdded(Vehicle* vehicle)
+void SwarmManager::_updateFleet()
 {
-    Q_UNUSED(vehicle);
-}
-
-void SwarmManager::_vehicleRemoved(Vehicle* vehicle)
-{
-    Q_UNUSED(vehicle);
-}
-
-void SwarmManager::_activeVehicleChanged(Vehicle* vehicle)
-{
-    qCDebug(SwarmManagerLog) << "active vehicle changed" << (vehicle ? vehicle->id() : -1);
+    emit fleetChanged();
 }
 
 void SwarmManager::_updateSelection()
 {
-    emit selectedCountChanged();
+    emit selectionChanged();
 }

@@ -11,6 +11,7 @@
 
 #include <QtCore/QLoggingCategory>
 #include <QtCore/QObject>
+#include <QtCore/QVariant>
 
 class MultiVehicleManager;
 class QmlObjectListModel;
@@ -18,11 +19,13 @@ class Vehicle;
 
 Q_DECLARE_LOGGING_CATEGORY(SwarmManagerLog)
 
-/// Business-object layer over MultiVehicleManager::selectedVehicles().
+/// Cluster business center over MultiVehicleManager (A08 framework only).
 ///
-/// A08 selection surface only: select-all / clear-selection and a reactive
-/// selectedCount. Group command orchestration, health aggregation and
-/// per-vehicle execution state are later stages and are intentionally NOT here.
+/// It delegates to MultiVehicleManager's real models (vehicles /
+/// selectedVehicles) and exposes a small reactive surface for QML. It does NOT
+/// keep a second selection list, and it does NOT send any MAVLink command —
+/// group command orchestration, health aggregation and per-vehicle execution
+/// state belong to later stages (A09/A11).
 class SwarmManager : public QObject
 {
     Q_OBJECT
@@ -32,7 +35,10 @@ class SwarmManager : public QObject
     Q_MOC_INCLUDE("Vehicle.h")
 
     Q_PROPERTY(QmlObjectListModel* selectedVehicles READ selectedVehicles CONSTANT)
-    Q_PROPERTY(int selectedCount READ selectedCount NOTIFY selectedCountChanged)
+    Q_PROPERTY(int                 vehicleCount     READ vehicleCount     NOTIFY fleetChanged)
+    Q_PROPERTY(int                 selectedCount    READ selectedCount    NOTIFY selectionChanged)
+    Q_PROPERTY(bool                allSelected      READ allSelected      NOTIFY selectionChanged)
+    Q_PROPERTY(QVariantList        selectedSysIds   READ selectedSysIds   NOTIFY selectionChanged)
 
 public:
     explicit SwarmManager(QObject* parent = nullptr);
@@ -44,22 +50,24 @@ public:
     void init();
 
     QmlObjectListModel* selectedVehicles() const { return _selectedVehicles; }
-    int selectedCount() const;
+    int          vehicleCount()   const;
+    int          selectedCount()  const;
+    bool         allSelected()    const;
+    QVariantList selectedSysIds() const;
 
     Q_INVOKABLE void selectAll();
     Q_INVOKABLE void clearSelection();
 
 signals:
-    void selectedCountChanged();
+    void fleetChanged();
+    void selectionChanged();
 
 private slots:
-    void _vehicleAdded(Vehicle* vehicle);
-    void _vehicleRemoved(Vehicle* vehicle);
-    void _activeVehicleChanged(Vehicle* vehicle);
+    void _updateFleet();
     void _updateSelection();
 
 private:
     MultiVehicleManager* _multiVehicleManager = nullptr;
-    QmlObjectListModel* _selectedVehicles = nullptr;
+    QmlObjectListModel*  _selectedVehicles    = nullptr;
     bool _initialized = false;
 };
