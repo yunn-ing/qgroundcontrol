@@ -661,6 +661,17 @@ public:
         MavCmdResultFailureDuplicateCommand,    ///< Unable to send command since duplicate is already being waited on for response
     } MavCmdResultFailureCode_t;
 
+    /// Semantic telemetry stream classification emitted for freshness
+    /// monitoring. No MAVLink payload leaves Vehicle through these values.
+    enum TelemetryFreshnessStream {
+        TelemetryFreshnessHeartbeat = 0,
+        TelemetryFreshnessAttitude,
+        TelemetryFreshnessPosition,
+        TelemetryFreshnessGps,
+        TelemetryFreshnessBattery,
+    };
+    Q_ENUM(TelemetryFreshnessStream)
+
     /// Callback for sendMavCommandWithHandler which handles MAV_RESULT_IN_PROGRESS acks
     ///     @param progressHandlerData  Opaque data passed in to sendMavCommand call
     ///     @param ack                  Received COMMAND_ACK
@@ -828,6 +839,7 @@ signals:
     void coordinateChanged              (QGeoCoordinate coordinate);
     void joystickEnabledChanged         (bool enabled);
     void mavlinkMessageReceived         (const mavlink_message_t& message);
+    void telemetryFreshnessReceived     (TelemetryFreshnessStream stream);
     void homePositionChanged            (const QGeoCoordinate& homePosition);
     void armedPositionChanged();
     void armedChanged                   (bool armed);

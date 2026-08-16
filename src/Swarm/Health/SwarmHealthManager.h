@@ -9,100 +9,208 @@
 
 #pragma once
 
-#include <QtCore/QLoggingCategory>
-#include <QtCore/QObject>
+#include <QObject>
+#include <QElapsedTimer>
+#include <QPointer>
+#include <QTimer>
+
+#include "QmlObjectListModel.h"
+#include "Vehicle.h"
 
 class MultiVehicleManager;
-class QmlObjectListModel;
-class Vehicle;
 
-Q_DECLARE_LOGGING_CATEGORY(SwarmHealthManagerLog)
 
-/// Basic per-vehicle health (A08H).
-///
-/// Three independent dimensions, kept deliberately simple (see D-012):
-///   - online:       vehicle is present / connected (not an offline-editing vehicle).
-///   - alive:        heartbeat received within the timeout (not communication lost).
-///   - controllable: online && alive. This is the *basic* eligibility only; the full
-///                   ControlAuthority (MANUAL/MISSION/GUIDED/OFFBOARD/FAILSAFE)
-///                   classification is added in A11.
 class SwarmVehicleHealth : public QObject
 {
     Q_OBJECT
 
-    Q_PROPERTY(int   vehicleId    READ vehicleId    CONSTANT)
-    Q_PROPERTY(bool  online       READ online       NOTIFY onlineChanged)
-    Q_PROPERTY(bool  alive        READ alive        NOTIFY aliveChanged)
-    Q_PROPERTY(bool  controllable READ controllable NOTIFY controllableChanged)
+    Q_PROPERTY(int vehicleId
+               READ vehicleId
+               CONSTANT)
+
+    Q_PROPERTY(State overallState
+               READ overallState
+               NOTIFY healthChanged)
+
+    Q_PROPERTY(State commsState
+               READ commsState
+               NOTIFY healthChanged)
+
+    Q_PROPERTY(State heartbeatState
+               READ heartbeatState
+               NOTIFY healthChanged)
+
+    Q_PROPERTY(State attitudeState
+               READ attitudeState
+               NOTIFY healthChanged)
+
+    Q_PROPERTY(State positionState
+               READ positionState
+               NOTIFY healthChanged)
+
+    Q_PROPERTY(State gpsState
+               READ gpsState
+               NOTIFY healthChanged)
+
+    Q_PROPERTY(State batteryState
+               READ batteryState
+               NOTIFY healthChanged)
 
 public:
-    explicit SwarmVehicleHealth(Vehicle* vehicle, QObject* parent = nullptr);
+    enum State {
+        Unknown = 0,
+        Ok,
+        Stale,
+        Unavailable,
+    };
+    Q_ENUM(State)
 
-    int   vehicleId()    const { return _vehicleId; }
-    bool  online()       const { return _online; }
-    bool  alive()        const { return _alive; }
-    bool  controllable() const { return _controllable; }
+    explicit SwarmVehicleHealth(
+        Vehicle* vehicle,
+        QObject* parent = nullptr);
 
-    void setOnline(bool online);
-    void setAlive(bool alive);
+    int vehicleId() const
+    {
+        return _vehicleId;
+    }
+
+    State overallState() const
+    {
+        return _overallState;
+    }
+
+    State commsState() const
+    {
+        return _commsState;
+    }
+
+    State heartbeatState() const
+    {
+        return _heartbeatState;
+    }
+
+    State attitudeState() const
+    {
+        return _attitudeState;
+    }
+
+    State positionState() const
+    {
+        return _positionState;
+    }
+
+    State gpsState() const
+    {
+        return _gpsState;
+    }
+
+    State batteryState() const
+    {
+        return _batteryState;
+    }
+
+    Q_INVOKABLE QString stateText(int state) const;
+
+    void tick();
 
 signals:
-    void onlineChanged();
-    void aliveChanged();
-    void controllableChanged();
+    void healthChanged();
 
 private:
-    void _recomputeControllable();
+    void _onMessagesReceived();
 
-    int  _vehicleId = 0;
-    bool _online = false;
-    bool _alive = false;
-    bool _controllable = false;
+    void _onFreshnessReceived(
+        Vehicle::TelemetryFreshnessStream stream);
+
+    State _freshnessState(
+        qint64 lastSeenMs,
+        qint64 timeoutMs) const;
+
+    void _recompute();
+
+private:
+    QPointer<Vehicle> _vehicle;
+
+    int _vehicleId = 0;
+
+    QElapsedTimer _clock;
+
+    qint64 _lastCommsMs     = -1;
+    qint64 _lastHeartbeatMs = -1;
+    qint64 _lastAttitudeMs  = -1;
+    qint64 _lastPositionMs  = -1;
+    qint64 _lastGpsMs       = -1;
+    qint64 _lastBatteryMs   = -1;
+
+    bool _unavailable = false;
+
+    State _overallState   = Unknown;
+    State _commsState     = Unknown;
+    State _heartbeatState = Unknown;
+    State _attitudeState  = Unknown;
+    State _positionState  = Unknown;
+    State _gpsState       = Unknown;
+    State _batteryState   = Unknown;
+
+    //
+    // Current simulator rates:
+    //
+    // HEARTBEAT 1 Hz
+    // ATTITUDE  10 Hz
+    // POSITION   5 Hz
+    // GPS        2 Hz
+    // SYS_STATUS 1 Hz
+    //
+    // Keep thresholds deliberately tolerant of scheduling/jitter.
+    //
+    static constexpr qint64 kStartupGraceMs     = 4000;
+
+    static constexpr qint64 kCommsTimeoutMs     = 3000;
+    static constexpr qint64 kHeartbeatTimeoutMs = 3500;
+
+    static constexpr qint64 kAttitudeTimeoutMs  = 1500;
+    static constexpr qint64 kPositionTimeoutMs  = 2000;
+    static constexpr qint64 kGpsTimeoutMs       = 3000;
+    static constexpr qint64 kBatteryTimeoutMs   = 3500;
 };
 
-/// QML-facing model of basic per-vehicle health.
-///
-/// Tracks MultiVehicleManager::vehicleAdded/vehicleRemoved and, for each live
-/// vehicle, mirrors VehicleLinkManager::communicationLostChanged into the alive
-/// flag. Exposed to QML as "QGroundControl.swarmHealthManager".
+
 class SwarmHealthManager : public QObject
 {
     Q_OBJECT
 
-    Q_MOC_INCLUDE("QmlObjectListModel.h")
-    Q_MOC_INCLUDE("MultiVehicleManager.h")
-    Q_MOC_INCLUDE("Vehicle.h")
-
-    Q_PROPERTY(QmlObjectListModel* vehicles READ vehicles CONSTANT)
+    Q_PROPERTY(
+        QmlObjectListModel* vehicles
+        READ vehicles
+        CONSTANT)
 
 public:
-    explicit SwarmHealthManager(QObject* parent = nullptr);
-    ~SwarmHealthManager() override;
+    explicit SwarmHealthManager(
+        MultiVehicleManager* multiVehicleManager,
+        QObject* parent = nullptr);
 
-    static SwarmHealthManager* instance();
-    static void registerQmlTypes();
+    QmlObjectListModel* vehicles()
+    {
+        return &_vehicles;
+    }
 
-    void init();
-
-    QmlObjectListModel* vehicles() { return _vehicles; }
-
-    Q_INVOKABLE SwarmVehicleHealth* healthForVehicle(int vehicleId) const;
-    Q_INVOKABLE bool isAlive(int vehicleId) const;
-    Q_INVOKABLE bool isOnline(int vehicleId) const;
-    Q_INVOKABLE bool isControllable(int vehicleId) const;
-
-signals:
-    void vehicleHealthChanged(int vehicleId);
-
-private slots:
-    void _vehicleAdded(Vehicle* vehicle);
-    void _vehicleRemoved(Vehicle* vehicle);
+    Q_INVOKABLE QObject* healthForVehicle(
+        int vehicleId);
 
 private:
-    SwarmVehicleHealth* _healthForVehicle(int vehicleId) const;
-    SwarmVehicleHealth* _createHealthItem(Vehicle* vehicle);
+    void _addVehicle(Vehicle* vehicle);
+    void _removeVehicle(Vehicle* vehicle);
+    void _tick();
 
-    MultiVehicleManager* _multiVehicleManager = nullptr;
-    QmlObjectListModel* _vehicles = nullptr;
-    bool _initialized = false;
+    SwarmVehicleHealth* _find(
+        int vehicleId);
+
+private:
+    QPointer<MultiVehicleManager> _multiVehicleManager;
+
+    QmlObjectListModel _vehicles;
+
+    QTimer _timer;
+
+    static constexpr int kTickMs = 500;
 };

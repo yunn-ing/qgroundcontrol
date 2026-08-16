@@ -196,6 +196,11 @@ Item {
             Layout.fillWidth: true
         }
 
+        SwarmHealthPanel {
+            Layout.fillWidth: true
+            healthManager: QGroundControl.swarmManager.healthManager
+        }
+
         // ========================================================
         // Vehicle list
         // ========================================================

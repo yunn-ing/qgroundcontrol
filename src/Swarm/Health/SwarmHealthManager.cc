@@ -10,182 +10,397 @@
 #include "SwarmHealthManager.h"
 
 #include "MultiVehicleManager.h"
-#include "QGCLoggingCategory.h"
-#include "QmlObjectListModel.h"
-#include "Vehicle.h"
-#include "VehicleLinkManager.h"
 
-#include <QtCore/qapplicationstatic.h>
-#include <QtQml/qqml.h>
+#include <QDebug>
 
-QGC_LOGGING_CATEGORY(SwarmHealthManagerLog, "qgc.swarm.health")
 
-Q_APPLICATION_STATIC(SwarmHealthManager, _swarmHealthManagerInstance);
+// --------------------------------------------------------------------------
+// SwarmVehicleHealth
+// --------------------------------------------------------------------------
 
-SwarmVehicleHealth::SwarmVehicleHealth(Vehicle* vehicle, QObject* parent)
+SwarmVehicleHealth::SwarmVehicleHealth(
+    Vehicle* vehicle,
+    QObject* parent)
     : QObject(parent)
+    , _vehicle(vehicle)
     , _vehicleId(vehicle ? vehicle->id() : 0)
-    , _online(vehicle ? !vehicle->isOfflineEditingVehicle() : false)
-    , _alive(vehicle ? !vehicle->vehicleLinkManager()->communicationLost() : false)
-    , _controllable(_online && _alive)
 {
-    if (vehicle) {
-        (void) connect(vehicle->vehicleLinkManager(), &VehicleLinkManager::communicationLostChanged, this, [this](bool communicationLost) {
-            setAlive(!communicationLost);
+    _clock.start();
+
+    if (!_vehicle) {
+        _unavailable = true;
+        _recompute();
+        return;
+    }
+
+    //
+    // Any message belonging to this Vehicle means MAVLink
+    // communication is still alive.
+    //
+    connect(
+        _vehicle.data(),
+        &Vehicle::messagesReceivedChanged,
+        this,
+        &SwarmVehicleHealth::_onMessagesReceived);
+
+    //
+    // Stream-specific semantic pulse.
+    //
+    connect(
+        _vehicle.data(),
+        &Vehicle::telemetryFreshnessReceived,
+        this,
+        &SwarmVehicleHealth::_onFreshnessReceived);
+
+    connect(
+        _vehicle.data(),
+        &QObject::destroyed,
+        this,
+        [this]() {
+            _vehicle = nullptr;
+            _unavailable = true;
+            _recompute();
         });
-    }
+
+    _recompute();
 }
 
-void SwarmVehicleHealth::setOnline(bool online)
+
+QString SwarmVehicleHealth::stateText(int state) const
 {
-    if (_online == online) {
+    switch (static_cast<State>(state)) {
+    case Unknown:
+        return QStringLiteral("UNKNOWN");
+
+    case Ok:
+        return QStringLiteral("OK");
+
+    case Stale:
+        return QStringLiteral("STALE");
+
+    case Unavailable:
+        return QStringLiteral("UNAVAILABLE");
+    }
+
+    return QStringLiteral("UNKNOWN");
+}
+
+
+void SwarmVehicleHealth::_onMessagesReceived()
+{
+    if (_unavailable) {
         return;
     }
 
-    _online = online;
-    emit onlineChanged();
-    _recomputeControllable();
+    _lastCommsMs = _clock.elapsed();
+
+    _recompute();
 }
 
-void SwarmVehicleHealth::setAlive(bool alive)
+
+void SwarmVehicleHealth::_onFreshnessReceived(
+    Vehicle::TelemetryFreshnessStream stream)
 {
-    if (_alive == alive) {
+    if (_unavailable) {
         return;
     }
 
-    _alive = alive;
-    emit aliveChanged();
-    _recomputeControllable();
+    const qint64 now = _clock.elapsed();
+
+    switch (stream) {
+    case Vehicle::TelemetryFreshnessHeartbeat:
+        _lastHeartbeatMs = now;
+        break;
+
+    case Vehicle::TelemetryFreshnessAttitude:
+        _lastAttitudeMs = now;
+        break;
+
+    case Vehicle::TelemetryFreshnessPosition:
+        _lastPositionMs = now;
+        break;
+
+    case Vehicle::TelemetryFreshnessGps:
+        _lastGpsMs = now;
+        break;
+
+    case Vehicle::TelemetryFreshnessBattery:
+        _lastBatteryMs = now;
+        break;
+    }
+
+    _recompute();
 }
 
-void SwarmVehicleHealth::_recomputeControllable()
+
+SwarmVehicleHealth::State
+SwarmVehicleHealth::_freshnessState(
+    qint64 lastSeenMs,
+    qint64 timeoutMs) const
 {
-    const bool controllable = _online && _alive;
-    if (_controllable != controllable) {
-        _controllable = controllable;
-        emit controllableChanged();
+    if (_unavailable) {
+        return Unavailable;
+    }
+
+    const qint64 now = _clock.elapsed();
+
+    //
+    // Do not show STALE immediately while a newly discovered
+    // Vehicle is still receiving its initial telemetry.
+    //
+    if (lastSeenMs < 0) {
+        return now < kStartupGraceMs
+            ? Unknown
+            : Stale;
+    }
+
+    return (now - lastSeenMs) <= timeoutMs
+        ? Ok
+        : Stale;
+}
+
+
+void SwarmVehicleHealth::_recompute()
+{
+    const State newComms =
+        _freshnessState(
+            _lastCommsMs,
+            kCommsTimeoutMs);
+
+    const State newHeartbeat =
+        _freshnessState(
+            _lastHeartbeatMs,
+            kHeartbeatTimeoutMs);
+
+    const State newAttitude =
+        _freshnessState(
+            _lastAttitudeMs,
+            kAttitudeTimeoutMs);
+
+    const State newPosition =
+        _freshnessState(
+            _lastPositionMs,
+            kPositionTimeoutMs);
+
+    const State newGps =
+        _freshnessState(
+            _lastGpsMs,
+            kGpsTimeoutMs);
+
+    const State newBattery =
+        _freshnessState(
+            _lastBatteryMs,
+            kBatteryTimeoutMs);
+
+    State newOverall = Ok;
+
+    if (_unavailable) {
+        newOverall = Unavailable;
+    } else if (
+        newComms == Stale ||
+        newHeartbeat == Stale ||
+        newAttitude == Stale ||
+        newPosition == Stale ||
+        newGps == Stale ||
+        newBattery == Stale) {
+
+        newOverall = Stale;
+
+    } else if (
+        newComms == Unknown ||
+        newHeartbeat == Unknown ||
+        newAttitude == Unknown ||
+        newPosition == Unknown ||
+        newGps == Unknown ||
+        newBattery == Unknown) {
+
+        newOverall = Unknown;
+    }
+
+    const bool changed =
+        newOverall   != _overallState   ||
+        newComms     != _commsState     ||
+        newHeartbeat != _heartbeatState ||
+        newAttitude  != _attitudeState  ||
+        newPosition  != _positionState  ||
+        newGps       != _gpsState       ||
+        newBattery   != _batteryState;
+
+    _overallState   = newOverall;
+    _commsState     = newComms;
+    _heartbeatState = newHeartbeat;
+    _attitudeState  = newAttitude;
+    _positionState  = newPosition;
+    _gpsState       = newGps;
+    _batteryState   = newBattery;
+
+    if (changed) {
+        qInfo()
+            << "[SWARM HEALTH]"
+            << "uav=" << _vehicleId
+            << "overall=" << stateText(_overallState)
+            << "comms=" << stateText(_commsState)
+            << "hb=" << stateText(_heartbeatState)
+            << "att=" << stateText(_attitudeState)
+            << "pos=" << stateText(_positionState)
+            << "gps=" << stateText(_gpsState)
+            << "bat=" << stateText(_batteryState);
+
+        emit healthChanged();
     }
 }
 
-SwarmHealthManager::SwarmHealthManager(QObject* parent)
+
+void SwarmVehicleHealth::tick()
+{
+    _recompute();
+}
+
+
+// --------------------------------------------------------------------------
+// SwarmHealthManager
+// --------------------------------------------------------------------------
+
+SwarmHealthManager::SwarmHealthManager(
+    MultiVehicleManager* multiVehicleManager,
+    QObject* parent)
     : QObject(parent)
-    , _vehicles(new QmlObjectListModel(this))
+    , _multiVehicleManager(multiVehicleManager)
+    , _vehicles(this)
 {
-}
+    if (_multiVehicleManager) {
+        connect(
+            _multiVehicleManager.data(),
+            &MultiVehicleManager::vehicleAdded,
+            this,
+            &SwarmHealthManager::_addVehicle);
 
-SwarmHealthManager::~SwarmHealthManager() = default;
+        connect(
+            _multiVehicleManager.data(),
+            &MultiVehicleManager::vehicleRemoved,
+            this,
+            &SwarmHealthManager::_removeVehicle);
 
-SwarmHealthManager* SwarmHealthManager::instance()
-{
-    return _swarmHealthManagerInstance();
-}
+        QmlObjectListModel* existing =
+            _multiVehicleManager->vehicles();
 
-void SwarmHealthManager::registerQmlTypes()
-{
-    (void) qmlRegisterUncreatableType<SwarmVehicleHealth>("QGroundControl", 1, 0, "SwarmVehicleHealth", "Reference only");
-    (void) qmlRegisterUncreatableType<SwarmHealthManager>("QGroundControl", 1, 0, "SwarmHealthManager", "Reference only");
-}
+        if (existing) {
+            for (int i = 0; i < existing->count(); ++i) {
+                Vehicle* vehicle =
+                    qobject_cast<Vehicle*>(
+                        existing->get(i));
 
-void SwarmHealthManager::init()
-{
-    if (_initialized) {
-        return;
-    }
-
-    _multiVehicleManager = MultiVehicleManager::instance();
-    (void) connect(_multiVehicleManager, &MultiVehicleManager::vehicleAdded,   this, &SwarmHealthManager::_vehicleAdded);
-    (void) connect(_multiVehicleManager, &MultiVehicleManager::vehicleRemoved, this, &SwarmHealthManager::_vehicleRemoved);
-
-    // Seed any vehicles which connected before this manager was initialized.
-    if (QmlObjectListModel* const vehicles = _multiVehicleManager->vehicles()) {
-        for (int i = 0; i < vehicles->count(); i++) {
-            if (Vehicle* const vehicle = qobject_cast<Vehicle*>(vehicles->get(i))) {
-                _vehicleAdded(vehicle);
+                if (vehicle) {
+                    _addVehicle(vehicle);
+                }
             }
         }
     }
 
-    qCDebug(SwarmHealthManagerLog) << "SwarmHealthManager init vehicles=" << _vehicles->count();
+    _timer.setInterval(kTickMs);
 
-    _initialized = true;
+    connect(
+        &_timer,
+        &QTimer::timeout,
+        this,
+        &SwarmHealthManager::_tick);
+
+    _timer.start();
 }
 
-SwarmVehicleHealth* SwarmHealthManager::healthForVehicle(int vehicleId) const
+
+SwarmVehicleHealth*
+SwarmHealthManager::_find(int vehicleId)
 {
-    return _healthForVehicle(vehicleId);
-}
+    for (int i = 0; i < _vehicles.count(); ++i) {
+        auto* health =
+            qobject_cast<SwarmVehicleHealth*>(
+                _vehicles.get(i));
 
-bool SwarmHealthManager::isAlive(int vehicleId) const
-{
-    const SwarmVehicleHealth* const health = _healthForVehicle(vehicleId);
-    return health && health->alive();
-}
+        if (health &&
+            health->vehicleId() == vehicleId) {
 
-bool SwarmHealthManager::isOnline(int vehicleId) const
-{
-    const SwarmVehicleHealth* const health = _healthForVehicle(vehicleId);
-    return health && health->online();
-}
-
-bool SwarmHealthManager::isControllable(int vehicleId) const
-{
-    const SwarmVehicleHealth* const health = _healthForVehicle(vehicleId);
-    return health && health->controllable();
-}
-
-void SwarmHealthManager::_vehicleAdded(Vehicle* vehicle)
-{
-    if (!vehicle) {
-        return;
-    }
-
-    if (_healthForVehicle(vehicle->id())) {
-        return;
-    }
-
-    (void) _createHealthItem(vehicle);
-}
-
-void SwarmHealthManager::_vehicleRemoved(Vehicle* vehicle)
-{
-    if (!vehicle) {
-        return;
-    }
-
-    SwarmVehicleHealth* const item = _healthForVehicle(vehicle->id());
-    if (!item) {
-        return;
-    }
-
-    _vehicles->removeOne(item);
-    item->deleteLater();
-}
-
-SwarmVehicleHealth* SwarmHealthManager::_healthForVehicle(int vehicleId) const
-{
-    if (!_vehicles) {
-        return nullptr;
-    }
-
-    for (QObject* object : *_vehicles->objectList()) {
-        auto* item = qobject_cast<SwarmVehicleHealth*>(object);
-        if (item && (item->vehicleId() == vehicleId)) {
-            return item;
+            return health;
         }
     }
 
     return nullptr;
 }
 
-SwarmVehicleHealth* SwarmHealthManager::_createHealthItem(Vehicle* vehicle)
+
+QObject*
+SwarmHealthManager::healthForVehicle(
+    int vehicleId)
 {
-    SwarmVehicleHealth* const item = new SwarmVehicleHealth(vehicle, _vehicles);
-    _vehicles->append(item);
+    return _find(vehicleId);
+}
 
-    const int vehicleId = item->vehicleId();
-    (void) connect(item, &SwarmVehicleHealth::aliveChanged,        this, [this, vehicleId]() { emit vehicleHealthChanged(vehicleId); });
-    (void) connect(item, &SwarmVehicleHealth::onlineChanged,       this, [this, vehicleId]() { emit vehicleHealthChanged(vehicleId); });
-    (void) connect(item, &SwarmVehicleHealth::controllableChanged, this, [this, vehicleId]() { emit vehicleHealthChanged(vehicleId); });
 
-    return item;
+void SwarmHealthManager::_addVehicle(
+    Vehicle* vehicle)
+{
+    if (!vehicle) {
+        return;
+    }
+
+    if (_find(vehicle->id())) {
+        return;
+    }
+
+    auto* health =
+        new SwarmVehicleHealth(
+            vehicle,
+            this);
+
+    _vehicles.append(health);
+
+    qInfo()
+        << "[SWARM HEALTH]"
+        << "vehicle added"
+        << vehicle->id();
+}
+
+
+void SwarmHealthManager::_removeVehicle(
+    Vehicle* vehicle)
+{
+    if (!vehicle) {
+        return;
+    }
+
+    for (int i = 0; i < _vehicles.count(); ++i) {
+        auto* health =
+            qobject_cast<SwarmVehicleHealth*>(
+                _vehicles.get(i));
+
+        if (!health ||
+            health->vehicleId() != vehicle->id()) {
+            continue;
+        }
+
+        _vehicles.removeAt(i);
+
+        health->deleteLater();
+
+        qInfo()
+            << "[SWARM HEALTH]"
+            << "vehicle removed"
+            << vehicle->id();
+
+        return;
+    }
+}
+
+
+void SwarmHealthManager::_tick()
+{
+    for (int i = 0; i < _vehicles.count(); ++i) {
+        auto* health =
+            qobject_cast<SwarmVehicleHealth*>(
+                _vehicles.get(i));
+
+        if (health) {
+            health->tick();
+        }
+    }
 }

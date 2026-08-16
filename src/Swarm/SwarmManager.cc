@@ -14,6 +14,7 @@
 #include "Mission/SwarmMissionDispatcher.h"
 #include "Mission/SwarmMissionTransaction.h"
 #include "Mission/SwarmMissionStartTransaction.h"
+#include "Health/SwarmHealthManager.h"
 #include "MultiVehicleManager.h"
 #include "QGCLoggingCategory.h"
 #include "QmlObjectListModel.h"
@@ -59,6 +60,7 @@ void SwarmManager::init()
     _selectedVehicles = _multiVehicleManager->selectedVehicles();
     _commandDispatcher = new SwarmCommandDispatcher(this);
     _missionDispatcher = new SwarmMissionDispatcher(this);
+    _healthManager = new SwarmHealthManager(_multiVehicleManager, this);
 
     // Fleet size: vehicles model append/remove -> countChanged; clear -> modelReset.
     if (QmlObjectListModel* const vehicles = _multiVehicleManager->vehicles()) {

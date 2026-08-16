@@ -659,6 +659,40 @@ void Vehicle::_mavlinkMessageReceived(LinkInterface* link, mavlink_message_t mes
         break;
     }
 
+    //
+    // Semantic freshness pulses. Keep MAVLink message classification inside
+    // Vehicle; Swarm/Health must not parse raw MAVLink traffic.
+    //
+    if (message.compid == _defaultComponentId) {
+        switch (message.msgid) {
+        case MAVLINK_MSG_ID_HEARTBEAT:
+            emit telemetryFreshnessReceived(TelemetryFreshnessHeartbeat);
+            break;
+        case MAVLINK_MSG_ID_ATTITUDE:
+        case MAVLINK_MSG_ID_ATTITUDE_QUATERNION:
+            emit telemetryFreshnessReceived(TelemetryFreshnessAttitude);
+            break;
+        case MAVLINK_MSG_ID_GLOBAL_POSITION_INT:
+        case MAVLINK_MSG_ID_LOCAL_POSITION_NED:
+            emit telemetryFreshnessReceived(TelemetryFreshnessPosition);
+            break;
+        case MAVLINK_MSG_ID_GPS_RAW_INT:
+            emit telemetryFreshnessReceived(TelemetryFreshnessGps);
+            break;
+        case MAVLINK_MSG_ID_SYS_STATUS:
+            emit telemetryFreshnessReceived(TelemetryFreshnessBattery);
+            break;
+        default:
+            break;
+        }
+    }
+
+    // BATTERY_STATUS may legitimately originate from another component
+    // belonging to this Vehicle.
+    if (message.sysid == _id && message.msgid == MAVLINK_MSG_ID_BATTERY_STATUS) {
+        emit telemetryFreshnessReceived(TelemetryFreshnessBattery);
+    }
+
     // This must be emitted after the vehicle processes the message. This way the vehicle state is up to date when anyone else
     // does processing.
     emit mavlinkMessageReceived(message);

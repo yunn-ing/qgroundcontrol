@@ -41,5 +41,6 @@ qt_add_qml_module(SwarmModule
         qml/SwarmCommandResultPanel.qml
         qml/SwarmMissionResultPanel.qml
         qml/SwarmMissionStartResultPanel.qml
+        qml/SwarmHealthPanel.qml
     NO_PLUGIN # Required by Qt 6.6.3. TODO: Remove when no longer supported.
 )
