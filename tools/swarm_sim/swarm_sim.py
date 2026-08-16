@@ -55,6 +55,10 @@ class SimUav:
         self.telemetry_enabled = True
         self.muted = False
 
+        # A09S: per-vehicle COMMAND_ACK behavior.
+        self.ack_policy = "accept"   # accept / deny / timeout
+        self.armed = False
+
         self.running = True
 
         self.start_time = time.monotonic()
@@ -64,6 +68,10 @@ class SimUav:
             source_system=sysid,
             source_component=mavutil.mavlink.MAV_COMP_ID_AUTOPILOT1,
         )
+        # udpout creates an unbound socket (send-only, recvfrom fails with
+        # WinError 10022). Bind a local port so we can also receive QGC's
+        # COMMAND_LONG on the same socket.
+        self.connection.port.bind(("0.0.0.0", qgc_port + 1000))
 
     def _drop(self):
         return self.muted or random.random() < self.drop_rate
@@ -72,10 +80,14 @@ class SimUav:
         if self._drop():
             return
 
+        base_mode = mavutil.mavlink.MAV_MODE_FLAG_CUSTOM_MODE_ENABLED
+        if self.armed:
+            base_mode |= mavutil.mavlink.MAV_MODE_FLAG_SAFETY_ARMED
+
         self.connection.mav.heartbeat_send(
             mavutil.mavlink.MAV_TYPE_QUADROTOR,
             mavutil.mavlink.MAV_AUTOPILOT_PX4,
-            mavutil.mavlink.MAV_MODE_FLAG_CUSTOM_MODE_ENABLED,
+            base_mode,
             0,
             mavutil.mavlink.MAV_STATE_ACTIVE,
         )
@@ -165,6 +177,8 @@ class SimUav:
             now = time.monotonic()
             t = now - self.start_time
 
+            self._recv_commands()
+
             if self.heartbeat_enabled and t >= next_hb:
                 self._send_heartbeat()
                 next_hb = t + 1.0
@@ -187,6 +201,44 @@ class SimUav:
                     next_status = t + 1.0
 
             time.sleep(0.01)
+
+    def _recv_commands(self):
+        try:
+            msg = self.connection.recv_match(blocking=False)
+            while msg:
+                if msg.get_type() == "COMMAND_LONG":
+                    self._handle_command_long(msg)
+                msg = self.connection.recv_match(blocking=False)
+        except ConnectionResetError:
+            # Windows UDP: an ICMP port-unreachable (e.g. sending before QGC
+            # has bound its port) surfaces as WSAECONNRESET (10054).
+            pass
+
+    def _handle_command_long(self, msg):
+        if msg.target_system != self.sysid and msg.target_system != 0:
+            return  # not addressed to this vehicle
+
+        print(
+            "RX COMMAND uav=%d command=%d target_system=%d target_component=%d "
+            "source_system=%d source_component=%d"
+            % (self.sysid, msg.command, msg.target_system, msg.target_component,
+               msg.get_srcSystem(), msg.get_srcComponent()),
+            flush=True,
+        )
+
+        if self.ack_policy == "timeout":
+            return  # deliberately no ACK
+
+        if self.ack_policy == "deny":
+            self.connection.mav.command_ack_send(msg.command, mavutil.mavlink.MAV_RESULT_DENIED)
+            print("TX ACK DENIED uav=%d command=%d" % (self.sysid, msg.command), flush=True)
+            return
+
+        self.connection.mav.command_ack_send(msg.command, mavutil.mavlink.MAV_RESULT_ACCEPTED)
+        print("TX ACK ACCEPTED uav=%d command=%d" % (self.sysid, msg.command), flush=True)
+
+        if msg.command == mavutil.mavlink.MAV_CMD_COMPONENT_ARM_DISARM:
+            self.armed = (msg.param1 == 1.0)
 
 
 def create_fleet():
@@ -237,6 +289,7 @@ commands:
   mute <id> on|off       stop sending everything
   battery <id> <0-100>
   gps <id> <0-3>         gps fix type (0 = no fix)
+  ack <id> accept|deny|timeout   COMMAND_ACK policy
   recover <id>           reset all faults
   status
   quit
@@ -260,7 +313,7 @@ commands:
         if cmd == "status":
             for u in fleet.values():
                 print(
-                    f"UAV{u.sysid}: loss={u.drop_rate:.2f} "
+                    f"UAV{u.sysid}: armed={u.armed} ack={u.ack_policy} loss={u.drop_rate:.2f} "
                     f"hb={u.heartbeat_enabled} telemetry={u.telemetry_enabled} "
                     f"mute={u.muted} battery={u.battery} gps={u.gps_fix}"
                 )
@@ -285,6 +338,13 @@ commands:
             uav.battery = int(args[2])
         elif cmd == "gps":
             uav.gps_fix = int(args[2])
+        elif cmd == "ack":
+            policy = args[2].lower()
+            if policy in ("accept", "deny", "timeout"):
+                uav.ack_policy = policy
+                print(f"UAV{uav.sysid} ack={policy.upper()}")
+            else:
+                print("invalid ack policy (accept/deny/timeout)")
         elif cmd == "recover":
             uav.drop_rate = 0.0
             uav.heartbeat_enabled = True
@@ -292,6 +352,8 @@ commands:
             uav.muted = False
             uav.battery = 90
             uav.gps_fix = 3
+            uav.ack_policy = "accept"
+            uav.armed = False
         else:
             print("unknown command")
 
