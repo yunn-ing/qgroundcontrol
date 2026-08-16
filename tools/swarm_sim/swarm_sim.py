@@ -174,16 +174,25 @@ def create_fleet():
     base_lat = 31.2304
     base_lon = 121.4737
 
+    # Square formation so the four vehicles are visually separable on the map.
+    offsets = [
+        (0.00000, 0.00000),  # UAV1
+        (0.00045, 0.00000),  # UAV2
+        (0.00000, 0.00055),  # UAV3
+        (0.00045, 0.00055),  # UAV4
+    ]
+
     fleet = {}
 
     for i in range(4):
         sysid = i + 1
+        dlat, dlon = offsets[i]
 
         uav = SimUav(
             sysid=sysid,
             qgc_port=14550 + i,
-            lat=base_lat + i * 0.00015,
-            lon=base_lon + i * 0.00015,
+            lat=base_lat + dlat,
+            lon=base_lon + dlon,
         )
 
         fleet[sysid] = uav
