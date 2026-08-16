@@ -12,10 +12,28 @@ Fault injection is interactive, via a console command loop.
 
 import math
 import random
+import socket
 import threading
 import time
 
 from pymavlink import mavutil
+
+
+_instance_guard = None
+
+
+def acquire_single_instance():
+    global _instance_guard
+
+    guard = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    try:
+        guard.bind(("127.0.0.1", 19090))
+        guard.listen(1)
+    except OSError:
+        print("ERROR: another swarm_sim.py instance is already running")
+        raise SystemExit(1)
+
+    _instance_guard = guard
 
 
 class SimUav:
@@ -26,6 +44,7 @@ class SimUav:
         self.lat = lat
         self.lon = lon
         self.alt_m = 20.0
+        self.heading_deg = (sysid - 1) * 90.0
 
         self.battery = 90
         self.gps_fix = 3
@@ -65,9 +84,9 @@ class SimUav:
         if self._drop():
             return
 
-        roll = 0.05 * math.sin(t)
-        pitch = 0.05 * math.cos(t)
-        yaw = (t * 0.1) % (2 * math.pi)
+        roll = 0.0
+        pitch = 0.0
+        yaw = math.radians(self.heading_deg)
 
         self.connection.mav.attitude_send(
             int(t * 1000),
@@ -76,7 +95,7 @@ class SimUav:
             yaw,
             0.0,
             0.0,
-            0.1,
+            0.0,
         )
 
     def _send_position(self, t):
@@ -95,7 +114,7 @@ class SimUav:
             0,
             0,
             0,
-            int((t * 5.0) % 360.0 * 100),
+            int(self.heading_deg * 100),
         )
 
     def _send_gps(self, t):
@@ -190,7 +209,7 @@ def create_fleet():
 
         uav = SimUav(
             sysid=sysid,
-            qgc_port=14550 + i,
+            qgc_port=14650 + i,
             lat=base_lat + dlat,
             lon=base_lon + dlon,
         )
@@ -206,10 +225,10 @@ def create_fleet():
 def command_loop(fleet):
     print("""
 swarm_sim: 4-UAV MAVLink simulator
-  UAV1 -> 127.0.0.1:14550
-  UAV2 -> 127.0.0.1:14551
-  UAV3 -> 127.0.0.1:14552
-  UAV4 -> 127.0.0.1:14553
+  UAV1 -> 127.0.0.1:14650
+  UAV2 -> 127.0.0.1:14651
+  UAV3 -> 127.0.0.1:14652
+  UAV4 -> 127.0.0.1:14653
 
 commands:
   loss <id> <0.0-1.0>   random drop rate
@@ -278,6 +297,8 @@ commands:
 
 
 def main():
+    acquire_single_instance()
+
     fleet = create_fleet()
 
     try:
