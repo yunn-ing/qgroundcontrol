@@ -54,7 +54,7 @@ QGC 地面站    C:\code\desktop_develop\qgroundcontrol   分支 swarm-qgc-base-
 | A05S | MultiVehicle 验证(模拟) | ✅ PASS(4 Vehicle + 故障注入实测,见 07-facts MEASURED) |
 | A06 | Fleet 多机 UI | ✅ 重写为极简卡片(active/selected 分离),验收通过 |
 | A07 | 单选/多选逻辑 | ✅ active≠selected 分离验证通过,冻结 |
-| A08 | SwarmManager Core | ✅ 框架已实现(feat/swarm-manager-v2 @ 8d578f7ff):vehicleCount/selectedCount/allSelected/selectedSysIds + fleetChanged/selectionChanged,不发命令、无第二套 selection;待 QML 绑定验收 |
+| A08 | SwarmManager Core | ✅ PASS(feat/swarm-manager-v2 @ 8d578f7ff):vehicleCount/selectedCount/allSelected/selectedSysIds + fleetChanged/selectionChanged,不发命令、无第二套 selection;验收含 mute 掉线(vehicleCount 保持 4,健康判断留 A11) |
 | A08H | Basic Health | 🔶 代码已写(SwarmHealthManager),但 Fleet 极简版移除了 Health 列,后续接回 |
 | A09 | Group Command | 待启动 |
 | A10-A12, V2 | 后续 | 待启动 |
