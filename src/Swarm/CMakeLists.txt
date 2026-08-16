@@ -10,6 +10,8 @@ target_sources(${CMAKE_PROJECT_NAME}
         Mission/SwarmMissionDispatcher.h
         Mission/SwarmMissionTransaction.cc
         Mission/SwarmMissionTransaction.h
+        Mission/SwarmMissionStartTransaction.cc
+        Mission/SwarmMissionStartTransaction.h
         Health/SwarmHealthManager.cc
         Health/SwarmHealthManager.h
         Link/RadioLinkStatusAdapter.cc
@@ -38,5 +40,6 @@ qt_add_qml_module(SwarmModule
         qml/SwarmActionPanel.qml
         qml/SwarmCommandResultPanel.qml
         qml/SwarmMissionResultPanel.qml
+        qml/SwarmMissionStartResultPanel.qml
     NO_PLUGIN # Required by Qt 6.6.3. TODO: Remove when no longer supported.
 )

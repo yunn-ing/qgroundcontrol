@@ -26,12 +26,61 @@ SwarmMissionDispatcher::~SwarmMissionDispatcher() = default;
 
 bool SwarmMissionDispatcher::busy() const
 {
-    return _currentTransaction && !_currentTransaction->isCompleted();
+    const bool uploadBusy =
+        _currentTransaction &&
+        !_currentTransaction->isCompleted();
+
+    const bool startBusy =
+        _currentStartTransaction &&
+        !_currentStartTransaction->isCompleted();
+
+    return uploadBusy || startBusy;
 }
 
 void SwarmMissionDispatcher::uploadToSelected(MissionController* missionController)
 {
     _start(missionController);
+}
+
+void SwarmMissionDispatcher::startSelected()
+{
+    if (busy()) {
+        qCWarning(SwarmMissionDispatcherLog) << "Rejecting group mission start: a transaction is already running";
+        return;
+    }
+
+    QmlObjectListModel* selected = MultiVehicleManager::instance()->selectedVehicles();
+    if (!selected || selected->count() == 0) {
+        return;
+    }
+
+    // Immutable target snapshot: never read live selection again once captured.
+    QList<Vehicle*> snapshot;
+    snapshot.reserve(selected->count());
+    for (int i = 0; i < selected->count(); ++i) {
+        if (Vehicle* vehicle = qobject_cast<Vehicle*>(selected->get(i))) {
+            snapshot.append(vehicle);
+        }
+    }
+    if (snapshot.isEmpty()) {
+        return;
+    }
+
+    if (_currentStartTransaction) {
+        _currentStartTransaction->deleteLater();
+    }
+
+    auto* transaction = new SwarmMissionStartTransaction(snapshot, this);
+    _currentStartTransaction = transaction;
+
+    (void) connect(transaction, &SwarmMissionStartTransaction::completed, this, [this]() {
+        emit busyChanged();
+    });
+
+    emit currentStartTransactionChanged();
+    emit busyChanged();
+
+    transaction->start();
 }
 
 void SwarmMissionDispatcher::_start(MissionController* missionController)

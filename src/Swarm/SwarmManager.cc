@@ -13,6 +13,7 @@
 #include "Command/SwarmCommandTransaction.h"
 #include "Mission/SwarmMissionDispatcher.h"
 #include "Mission/SwarmMissionTransaction.h"
+#include "Mission/SwarmMissionStartTransaction.h"
 #include "MultiVehicleManager.h"
 #include "QGCLoggingCategory.h"
 #include "QmlObjectListModel.h"
@@ -45,6 +46,7 @@ void SwarmManager::registerQmlTypes()
     (void) qmlRegisterUncreatableType<SwarmCommandTransaction>("QGroundControl", 1, 0, "SwarmCommandTransaction", "Reference only");
     (void) qmlRegisterUncreatableType<SwarmMissionDispatcher>("QGroundControl", 1, 0, "SwarmMissionDispatcher", "Reference only");
     (void) qmlRegisterUncreatableType<SwarmMissionTransaction>("QGroundControl", 1, 0, "SwarmMissionTransaction", "Reference only");
+    (void) qmlRegisterUncreatableType<SwarmMissionStartTransaction>("QGroundControl", 1, 0, "SwarmMissionStartTransaction", "Reference only");
 }
 
 void SwarmManager::init()

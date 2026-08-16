@@ -97,6 +97,17 @@ Item {
                 enabled: actionPanel.hasSelection && !actionPanel.missionBusy && actionPanel.missionController
                 onClicked: actionPanel._missionDispatcher.uploadToSelected(actionPanel.missionController)
             }
+
+            QGCButton {
+                text: qsTr("START SELECTED")
+                enabled: actionPanel.hasSelection && !actionPanel.missionBusy
+                onClicked: actionPanel._missionDispatcher.startSelected()
+            }
+        }
+
+        SwarmMissionStartResultPanel {
+            Layout.fillWidth: true
+            transaction: actionPanel._missionDispatcher.currentStartTransaction
         }
     }
 }
