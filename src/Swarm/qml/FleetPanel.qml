@@ -57,7 +57,7 @@ Item {
 
     readonly property real _margin: ScreenTools.defaultFontPixelWidth * 0.7
 
-    implicitWidth:  ScreenTools.defaultFontPixelWidth * 28
+    implicitWidth:  330
     implicitHeight: ScreenTools.defaultFontPixelHeight * 26
 
     QGCPalette {
@@ -196,9 +196,9 @@ Item {
             Layout.fillWidth: true
         }
 
-        SwarmHealthPanel {
+        SwarmRadioPanel {
             Layout.fillWidth: true
-            healthManager: QGroundControl.swarmManager.healthManager
+            radioManager: QGroundControl.swarmManager.radioManager
         }
 
         // ========================================================
@@ -221,6 +221,10 @@ Item {
                 width: fleetList.width
 
                 vehicle: object
+
+                health: QGroundControl.swarmManager.healthManager
+                        ? QGroundControl.swarmManager.healthManager.healthForVehicle(object.id)
+                        : null
 
                 active: vehicle &&
                         fleetPanel._manager.activeVehicle === vehicle

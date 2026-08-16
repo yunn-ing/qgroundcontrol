@@ -154,7 +154,10 @@ Item {
             anchors.left:       parent.left
             anchors.top:        parent.top
             anchors.margins:    _toolsMargin
-            width:              ScreenTools.defaultFontPixelWidth * 28
+            width:              Math.max(
+                                    ScreenTools.defaultFontPixelWidth * 28,
+                                    implicitWidth
+                                )
             height:             Math.min(parent.height * 0.75, ScreenTools.defaultFontPixelHeight * 28)
             z:                  QGroundControl.zOrderTopMost - 1
             visible:            !QGroundControl.videoManager.fullScreen

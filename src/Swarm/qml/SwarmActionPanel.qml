@@ -45,75 +45,87 @@ Item {
         anchors.fill: parent
         spacing: ScreenTools.defaultFontPixelHeight * 0.3
 
-        RowLayout {
+        QGCLabel {
+            text: qsTr("GROUP ACTIONS")
+            font.bold: true
+        }
+
+        GridLayout {
             Layout.fillWidth: true
-            spacing: ScreenTools.defaultFontPixelWidth * 0.5
 
-            QGCLabel {
-                text: qsTr("GROUP ACTIONS")
-                font.bold: true
-            }
-
-            Item { Layout.fillWidth: true }
+            columns: 3
+            columnSpacing: 4
+            rowSpacing: 4
 
             QGCButton {
+                Layout.fillWidth: true
                 text: qsTr("ARM")
                 enabled: actionPanel.hasSelection && actionPanel.groupOperationIdle
                 onClicked: actionPanel._dispatcher.groupArm()
             }
 
             QGCButton {
+                Layout.fillWidth: true
                 text: qsTr("DISARM")
                 enabled: actionPanel.hasSelection && actionPanel.groupOperationIdle
                 onClicked: actionPanel._dispatcher.groupDisarm()
             }
 
             QGCButton {
+                Layout.fillWidth: true
                 text: qsTr("RTL")
                 enabled: actionPanel.hasSelection && actionPanel.groupOperationIdle
                 onClicked: actionPanel._dispatcher.groupRTL()
             }
 
             QGCButton {
+                Layout.fillWidth: true
                 text: qsTr("LAND")
                 enabled: actionPanel.hasSelection && actionPanel.groupOperationIdle
                 onClicked: actionPanel._dispatcher.groupLand()
             }
 
             QGCButton {
+                Layout.fillWidth: true
                 text: qsTr("HOLD")
                 enabled: actionPanel.hasSelection && actionPanel.groupOperationIdle
                 onClicked: actionPanel.pauseSelectedVehicles()
             }
         }
 
-        RowLayout {
+        QGCLabel {
+            text: qsTr("GROUP MISSION")
+            font.bold: true
+        }
+
+        ColumnLayout {
             Layout.fillWidth: true
-            spacing: ScreenTools.defaultFontPixelWidth * 0.5
-
-            QGCLabel {
-                text: qsTr("GROUP MISSION")
-                font.bold: true
-            }
-
-            Item { Layout.fillWidth: true }
+            spacing: 4
 
             QGCButton {
+                Layout.fillWidth: true
                 text: qsTr("UPLOAD TO SELECTED")
                 enabled: actionPanel.hasSelection && actionPanel.groupOperationIdle && actionPanel.missionController
                 onClicked: actionPanel._missionDispatcher.uploadToSelected(actionPanel.missionController)
             }
 
-            QGCButton {
-                text: qsTr("START / RESUME SELECTED")
-                enabled: actionPanel.hasSelection && actionPanel.groupOperationIdle
-                onClicked: actionPanel._missionDispatcher.startSelected()
-            }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 4
 
-            QGCButton {
-                text: qsTr("PAUSE SELECTED")
-                enabled: actionPanel.hasSelection && actionPanel.groupOperationIdle
-                onClicked: actionPanel.pauseSelectedVehicles()
+                QGCButton {
+                    Layout.fillWidth: true
+                    text: qsTr("START / RESUME")
+                    enabled: actionPanel.hasSelection && actionPanel.groupOperationIdle
+                    onClicked: actionPanel._missionDispatcher.startSelected()
+                }
+
+                QGCButton {
+                    Layout.fillWidth: true
+                    text: qsTr("PAUSE")
+                    enabled: actionPanel.hasSelection && actionPanel.groupOperationIdle
+                    onClicked: actionPanel.pauseSelectedVehicles()
+                }
             }
         }
 

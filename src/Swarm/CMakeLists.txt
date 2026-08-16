@@ -16,6 +16,10 @@ target_sources(${CMAKE_PROJECT_NAME}
         Health/SwarmHealthManager.h
         Link/RadioLinkStatusAdapter.cc
         Link/RadioLinkStatusAdapter.h
+        Link/SwarmRadioEndpoint.cc
+        Link/SwarmRadioEndpoint.h
+        Link/SwarmRadioManager.cc
+        Link/SwarmRadioManager.h
 )
 
 target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
@@ -42,5 +46,6 @@ qt_add_qml_module(SwarmModule
         qml/SwarmMissionResultPanel.qml
         qml/SwarmMissionStartResultPanel.qml
         qml/SwarmHealthPanel.qml
+        qml/SwarmRadioPanel.qml
     NO_PLUGIN # Required by Qt 6.6.3. TODO: Remove when no longer supported.
 )
