@@ -1,0 +1,65 @@
+{
+  "project": "QGC SWARM GROUND STATION",
+  "repo": "C:/code/desktop_develop/qgroundcontrol",
+  "firmware_repo": "C:/github/ExpressLRS",
+  "generated_at": "2026-08-16",
+  "current_branch": "test/swarm-command-sim",
+  "current_head": "d3301405d",
+  "baselines": {
+    "upstream_base": "8bff9e5e",
+    "integration_branch": "swarm-qgc-base-5.0",
+    "A08": "2f7821d17"
+  },
+  "tasks": [
+    { "id": "A01", "name": "QGC 基线审计", "status": "done" },
+    { "id": "A02", "name": "Generic Radio Serial Link (Force DTR Low)", "status": "done", "note": "T02 硬件验收待做" },
+    { "id": "A03", "name": "Radio Link Status UI", "status": "done", "note": "状态显示 PASS;多链路 Connect 控制 NOT IMPLEMENTED(A03.1)" },
+    { "id": "A04S", "name": "4-UAV MAVLink 模拟器", "status": "done" },
+    { "id": "A05S", "name": "MultiVehicle 验证(模拟)", "status": "done" },
+    { "id": "A06", "name": "Fleet 多机 UI", "status": "done" },
+    { "id": "A07", "name": "单选/多选逻辑", "status": "done", "note": "activeVehicle != selectedVehicles 冻结" },
+    { "id": "A08", "name": "SwarmManager Core", "status": "done", "commit": "8d578f7ff", "baseline": "2f7821d17" },
+    { "id": "A08H", "name": "Basic Health", "status": "partial", "note": "SwarmHealthManager 已写,Health 列 UI 未接" },
+    { "id": "A09S", "name": "COMMAND/ACK 模拟器", "status": "done", "commits": ["ddee02191", "d3301405d"], "selftest": "11/11" },
+    { "id": "A09", "name": "Group Command Dispatcher", "status": "next" },
+    { "id": "A10-A12", "name": "Mission / Advanced Health / ZLSN2018", "status": "pending" },
+    { "id": "V2", "name": "Leader/Follower 编队", "status": "pending" }
+  ],
+  "branches": [
+    { "name": "swarm-qgc-base-5.0", "head": "5f68c01f4", "note": "集成基线" },
+    { "name": "feat/swarm-sim-v2", "head": "e811a8432", "note": "A04S 完整版(4 UDP + 方阵 + 14650/防护/heading)" },
+    { "name": "feat/radio-link-status", "head": "f58d531d8", "note": "A03 + A08H + 稳定点" },
+    { "name": "feat/swarm-manager-v2", "head": "2f7821d17", "note": "A08 框架 PASS" },
+    { "name": "test/swarm-command-sim", "head": "d3301405d", "note": "A09S,基于 feat/swarm-sim-v2" }
+  ],
+  "measured_facts": {
+    "M01": "mute(全静默) -> QGC communicationLost 约 3.5s 后触发",
+    "M02": "heartbeat off(只停 HEARTBEAT) -> QGC 不判定失联(任何消息重启 heartbeatElapsedTimer)",
+    "M03": "telemetry off(只停遥测) -> QGC 不判定失联,坐标/姿态冻结",
+    "M04": "activeVehicle 与 selectedVehicles 独立",
+    "M05": "4 个唯一 SYSID 1/2/3/4 创建 4 个 Vehicle",
+    "conclusion": "QGC communicationLost = 任何消息超时 3.5s,不是 HEARTBEAT 超时;A11 需自己监听 HEARTBEAT(MAVLinkProtocol::vehicleHeartbeatInfo)区分 HeartbeatLost/TelemetryLost"
+  },
+  "key_tech": {
+    "qml_model_reset": "QmlObjectListModel::clear() 发 modelReset 不发 countChanged,依赖 countChanged 的绑定要同时监听 modelReset",
+    "qml_required_delegate": "Qt6 delegate 需显式 required property var object 再 vehicle: object(model role 名 object 与 required 名 vehicle 不匹配时不注入)",
+    "command_ack": "Vehicle::mavCommandResult(vehicleId,component,command,ackResult,failureCode);ackResult==ACCEPTED 成功,failureCode==NoResponseToCommand 超时;不用 armedChanged",
+    "udp_recvfrom": "pymavlink udpout 未绑定 socket,recvfrom 报 10022;解决 = udpout 后 bind(qgc_port+1000);10054(WSAECONNRESET)需吞掉",
+    "udp_topo": "QGC 监听 14650-14653;simulator bind 15650-15653 sendto 14650-14653;GCS 先收 HEARTBEAT 才能 reply"
+  },
+  "next": {
+    "task": "A09 Group Command Dispatcher",
+    "branch": "feat/swarm-command",
+    "baseline": "2f7821d17",
+    "scope": "src/Swarm/Command/ SwarmCommandDispatcher + SwarmCommandTransaction;src/Swarm/qml/ SwarmActionPanel + SwarmCommandResultPanel;复用 Vehicle::mavCommandResult 逐机判定;selection snapshot"
+  },
+  "constraints": [
+    "禁止直接写 swarm-qgc-base-5.0",
+    "禁止改 MultiVehicleManager/Vehicle/MAVLinkProtocol/LinkManager/SerialLink(除 A02 已冻结)",
+    "SwarmManager 不维护第二套 selection",
+    "activeVehicle != selectedVehicles(冻结勿改)",
+    "A09S 只改 tools/swarm_sim/",
+    "波特率不硬编码;不硬编码 RADIO-n=SysID n",
+    "未跟踪勿提交:.claude/、乱码文件、__pycache__/"
+  ]
+}
