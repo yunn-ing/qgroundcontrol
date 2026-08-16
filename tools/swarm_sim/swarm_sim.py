@@ -59,6 +59,14 @@ class SimUav:
         self.ack_policy = "accept"   # accept / deny / timeout
         self.armed = False
 
+        # A10S: per-vehicle mission upload policy + bookkeeping.
+        self.mission_policy = "accept"   # accept / deny / timeout
+        self.mission_items = []
+        self._mission_upload_items = []
+        self._mission_expected_count = 0
+        self._mission_next_seq = 0
+        self._mission_upload_active = False
+
         self.running = True
 
         self.start_time = time.monotonic()
@@ -206,8 +214,15 @@ class SimUav:
         try:
             msg = self.connection.recv_match(blocking=False)
             while msg:
-                if msg.get_type() == "COMMAND_LONG":
+                msg_type = msg.get_type()
+                if msg_type == "COMMAND_LONG":
                     self._handle_command_long(msg)
+                elif msg_type == "MISSION_COUNT":
+                    self._handle_mission_count(msg)
+                elif msg_type == "MISSION_ITEM_INT":
+                    self._handle_mission_item_int(msg)
+                elif msg_type == "MISSION_CLEAR_ALL":
+                    self._handle_mission_clear_all(msg)
                 msg = self.connection.recv_match(blocking=False)
         except ConnectionResetError:
             # Windows UDP: an ICMP port-unreachable (e.g. sending before QGC
@@ -244,6 +259,164 @@ class SimUav:
 
         if msg.command == mavutil.mavlink.MAV_CMD_COMPONENT_ARM_DISARM:
             self.armed = (msg.param1 == 1.0)
+
+    # -- mission protocol (A10S) ------------------------------------------
+    def _mission_target_ok(self, msg):
+        target_system = getattr(msg, "target_system", self.sysid)
+        target_component = getattr(msg, "target_component", 0)
+
+        return (
+            target_system in (0, self.sysid)
+            and target_component in (0, mavutil.mavlink.MAV_COMP_ID_AUTOPILOT1)
+        )
+
+    def _mission_src(self, msg):
+        return msg.get_srcSystem(), msg.get_srcComponent()
+
+    def _send_mission_ack(self, msg, result):
+        dst_system, dst_component = self._mission_src(msg)
+
+        self.connection.mav.mission_ack_send(
+            dst_system,
+            dst_component,
+            result,
+        )
+
+        print(f"TX MISSION_ACK uav={self.sysid} result={result}", flush=True)
+
+    def _request_mission_item(self, msg, seq):
+        dst_system, dst_component = self._mission_src(msg)
+
+        self.connection.mav.mission_request_int_send(
+            dst_system,
+            dst_component,
+            seq,
+        )
+
+        print(f"TX MISSION_REQUEST_INT uav={self.sysid} seq={seq}", flush=True)
+
+    def _handle_mission_count(self, msg):
+        if not self._mission_target_ok(msg):
+            return
+
+        count = int(msg.count)
+
+        print(
+            f"RX MISSION_COUNT uav={self.sysid} count={count} "
+            f"policy={self.mission_policy}",
+            flush=True,
+        )
+
+        if self.muted:
+            print(f"MISSION SUPPRESSED uav={self.sysid} mute=on", flush=True)
+            return
+
+        if self.mission_policy == "timeout":
+            print(f"MISSION SUPPRESSED uav={self.sysid} policy=timeout", flush=True)
+            return
+
+        if self.mission_policy == "deny":
+            self._send_mission_ack(msg, mavutil.mavlink.MAV_MISSION_DENIED)
+            return
+
+        # ACCEPT
+        self._mission_upload_items = []
+        self._mission_expected_count = count
+        self._mission_next_seq = 0
+        self._mission_upload_active = True
+
+        # MISSION_COUNT=0 clears the mission.
+        if count == 0:
+            self.mission_items = []
+            self._mission_upload_active = False
+            self._send_mission_ack(msg, mavutil.mavlink.MAV_MISSION_ACCEPTED)
+            return
+
+        self._request_mission_item(msg, 0)
+
+    def _handle_mission_item_int(self, msg):
+        if not self._mission_target_ok(msg):
+            return
+
+        if not self._mission_upload_active:
+            return
+
+        seq = int(msg.seq)
+
+        print(
+            f"RX MISSION_ITEM_INT uav={self.sysid} "
+            f"seq={seq}/{self._mission_expected_count}",
+            flush=True,
+        )
+
+        if self.muted:
+            return
+
+        if self.mission_policy == "timeout":
+            return
+
+        if self.mission_policy == "deny":
+            self._send_mission_ack(msg, mavutil.mavlink.MAV_MISSION_DENIED)
+            self._mission_upload_active = False
+            return
+
+        # Out-of-sequence: re-request the expected item.
+        if seq != self._mission_next_seq:
+            print(
+                f"MISSION OUT OF SEQUENCE uav={self.sysid} "
+                f"got={seq} expected={self._mission_next_seq}",
+                flush=True,
+            )
+            self._request_mission_item(msg, self._mission_next_seq)
+            return
+
+        # Store an independent copy (not a pymavlink temp object reference).
+        self._mission_upload_items.append(msg.to_dict())
+
+        self._mission_next_seq += 1
+
+        if self._mission_next_seq < self._mission_expected_count:
+            self._request_mission_item(msg, self._mission_next_seq)
+            return
+
+        # Only replace the old mission once every item has been received.
+        self.mission_items = list(self._mission_upload_items)
+        self._mission_upload_active = False
+
+        self._send_mission_ack(msg, mavutil.mavlink.MAV_MISSION_ACCEPTED)
+
+        print(
+            f"MISSION UPLOAD COMPLETE uav={self.sysid} "
+            f"count={len(self.mission_items)}",
+            flush=True,
+        )
+
+    def _handle_mission_clear_all(self, msg):
+        if not self._mission_target_ok(msg):
+            return
+
+        print(
+            f"RX MISSION_CLEAR_ALL uav={self.sysid} "
+            f"policy={self.mission_policy}",
+            flush=True,
+        )
+
+        if self.muted:
+            return
+
+        if self.mission_policy == "timeout":
+            print(f"MISSION CLEAR SUPPRESSED uav={self.sysid}", flush=True)
+            return
+
+        if self.mission_policy == "deny":
+            self._send_mission_ack(msg, mavutil.mavlink.MAV_MISSION_DENIED)
+            return
+
+        self.mission_items = []
+        self._mission_upload_items = []
+        self._mission_upload_active = False
+
+        self._send_mission_ack(msg, mavutil.mavlink.MAV_MISSION_ACCEPTED)
 
 
 def create_fleet():
@@ -295,6 +468,7 @@ commands:
   battery <id> <0-100>
   gps <id> <0-3>         gps fix type (0 = no fix)
   ack <id> accept|deny|timeout   COMMAND_ACK policy
+  mission <id> accept|deny|timeout   MISSION upload policy
   recover <id>           reset all faults
   status
   quit
@@ -320,7 +494,9 @@ commands:
                 print(
                     f"UAV{u.sysid}: armed={u.armed} ack={u.ack_policy} loss={u.drop_rate:.2f} "
                     f"hb={u.heartbeat_enabled} telemetry={u.telemetry_enabled} "
-                    f"mute={u.muted} battery={u.battery} gps={u.gps_fix}"
+                    f"mute={u.muted} battery={u.battery} gps={u.gps_fix} "
+                    f"mission={u.mission_policy} mission_items={len(u.mission_items)} "
+                    f"mission_upload={u._mission_upload_active}"
                 )
             continue
 
@@ -350,6 +526,13 @@ commands:
                 print(f"UAV{uav.sysid} ack={policy.upper()}")
             else:
                 print("invalid ack policy (accept/deny/timeout)")
+        elif cmd == "mission":
+            policy = args[2].lower()
+            if policy in ("accept", "deny", "timeout"):
+                uav.mission_policy = policy
+                print(f"UAV{uav.sysid} mission={policy.upper()}")
+            else:
+                print("invalid mission policy (accept/deny/timeout)")
         elif cmd == "recover":
             uav.drop_rate = 0.0
             uav.heartbeat_enabled = True
@@ -359,6 +542,10 @@ commands:
             uav.gps_fix = 3
             uav.ack_policy = "accept"
             uav.armed = False
+            uav.mission_policy = "accept"
+            uav.mission_items = []
+            uav._mission_upload_items = []
+            uav._mission_upload_active = False
         else:
             print("unknown command")
 
