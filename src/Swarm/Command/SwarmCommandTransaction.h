@@ -99,7 +99,16 @@ public:
     };
     Q_ENUM(State)
 
-    SwarmCommandTransaction(const QList<Vehicle*>& targets, bool arm, QObject* parent = nullptr);
+    enum class Action {
+        Arm,
+        Disarm,
+        RTL,
+        Land,
+        Hold,
+    };
+    Q_ENUM(Action)
+
+    SwarmCommandTransaction(const QList<Vehicle*>& targets, Action action, QObject* parent = nullptr);
     ~SwarmCommandTransaction() override;
 
     void start();
@@ -120,7 +129,7 @@ private:
 
     QmlObjectListModel* _results = nullptr;
     QList<SwarmCommandTargetResult*> _targets;
-    bool _arm = false;
+    Action _action;
     int  _state = Running;
     int  _terminalCount = 0;
 };

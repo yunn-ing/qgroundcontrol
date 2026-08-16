@@ -53,5 +53,23 @@ Item {
             enabled: actionPanel.hasSelection && !actionPanel.busy
             onClicked: actionPanel._dispatcher.groupDisarm()
         }
+
+        QGCButton {
+            text: qsTr("RTL")
+            enabled: actionPanel.hasSelection && !actionPanel.busy
+            onClicked: actionPanel._dispatcher.groupRTL()
+        }
+
+        QGCButton {
+            text: qsTr("LAND")
+            enabled: actionPanel.hasSelection && !actionPanel.busy
+            onClicked: actionPanel._dispatcher.groupLand()
+        }
+
+        QGCButton {
+            text: qsTr("HOLD")
+            enabled: actionPanel.hasSelection && !actionPanel.busy
+            onClicked: actionPanel._dispatcher.groupHold()
+        }
     }
 }

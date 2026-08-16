@@ -13,7 +13,7 @@
 #include <QtCore/QObject>
 #include <QtCore/QPointer>
 
-class SwarmCommandTransaction;
+#include "SwarmCommandTransaction.h"
 
 Q_DECLARE_LOGGING_CATEGORY(SwarmCommandDispatcherLog)
 
@@ -41,13 +41,16 @@ public:
 
     Q_INVOKABLE void groupArm();
     Q_INVOKABLE void groupDisarm();
+    Q_INVOKABLE void groupRTL();
+    Q_INVOKABLE void groupLand();
+    Q_INVOKABLE void groupHold();
 
 signals:
     void busyChanged();
     void currentTransactionChanged();
 
 private:
-    void _start(bool arm);
+    void _start(SwarmCommandTransaction::Action action);
     void _onTransactionCompleted();
 
     QPointer<SwarmCommandTransaction> _currentTransaction;
