@@ -179,6 +179,17 @@ Item {
         }
 
         // ========================================================
+        // Group command actions + results
+        // ========================================================
+        SwarmActionPanel {
+            Layout.fillWidth: true
+        }
+
+        SwarmCommandResultPanel {
+            Layout.fillWidth: true
+        }
+
+        // ========================================================
         // Vehicle list
         // ========================================================
         QGCListView {

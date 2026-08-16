@@ -15,6 +15,7 @@
 
 class MultiVehicleManager;
 class QmlObjectListModel;
+class SwarmCommandDispatcher;
 class Vehicle;
 
 Q_DECLARE_LOGGING_CATEGORY(SwarmManagerLog)
@@ -33,12 +34,14 @@ class SwarmManager : public QObject
     Q_MOC_INCLUDE("QmlObjectListModel.h")
     Q_MOC_INCLUDE("MultiVehicleManager.h")
     Q_MOC_INCLUDE("Vehicle.h")
+    Q_MOC_INCLUDE("SwarmCommandDispatcher.h")
 
-    Q_PROPERTY(QmlObjectListModel* selectedVehicles READ selectedVehicles CONSTANT)
-    Q_PROPERTY(int                 vehicleCount     READ vehicleCount     NOTIFY fleetChanged)
-    Q_PROPERTY(int                 selectedCount    READ selectedCount    NOTIFY selectionChanged)
-    Q_PROPERTY(bool                allSelected      READ allSelected      NOTIFY selectionChanged)
-    Q_PROPERTY(QVariantList        selectedSysIds   READ selectedSysIds   NOTIFY selectionChanged)
+    Q_PROPERTY(QmlObjectListModel*     selectedVehicles  READ selectedVehicles  CONSTANT)
+    Q_PROPERTY(SwarmCommandDispatcher* commandDispatcher READ commandDispatcher CONSTANT)
+    Q_PROPERTY(int                     vehicleCount      READ vehicleCount      NOTIFY fleetChanged)
+    Q_PROPERTY(int                     selectedCount     READ selectedCount     NOTIFY selectionChanged)
+    Q_PROPERTY(bool                    allSelected       READ allSelected       NOTIFY selectionChanged)
+    Q_PROPERTY(QVariantList            selectedSysIds    READ selectedSysIds    NOTIFY selectionChanged)
 
 public:
     explicit SwarmManager(QObject* parent = nullptr);
@@ -50,6 +53,7 @@ public:
     void init();
 
     QmlObjectListModel* selectedVehicles() const { return _selectedVehicles; }
+    SwarmCommandDispatcher* commandDispatcher() const { return _commandDispatcher; }
     int          vehicleCount()   const;
     int          selectedCount()  const;
     bool         allSelected()    const;
@@ -67,7 +71,8 @@ private slots:
     void _updateSelection();
 
 private:
-    MultiVehicleManager* _multiVehicleManager = nullptr;
-    QmlObjectListModel*  _selectedVehicles    = nullptr;
+    MultiVehicleManager*     _multiVehicleManager = nullptr;
+    QmlObjectListModel*      _selectedVehicles    = nullptr;
+    SwarmCommandDispatcher*  _commandDispatcher   = nullptr;
     bool _initialized = false;
 };
