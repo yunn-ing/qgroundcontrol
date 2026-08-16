@@ -64,8 +64,9 @@
 #include "SettingsManager.h"
 #include "AppSettings.h"
 #include "ShapeFileHelper.h"
-#include "LinkStatusModel.h"
+#include "RadioLinkStatusAdapter.h"
 #include "SwarmManager.h"
+#include "SwarmHealthManager.h"
 #include "SyslinkComponentController.h"
 #include "UDPLink.h"
 #include "Vehicle.h"
@@ -280,8 +281,9 @@ void QGCApplication::init()
     VideoManager::registerQmlTypes();
     QGCCorePlugin::registerQmlTypes();
     GPSRtk::registerQmlTypes();
-    LinkStatusModel::registerQmlTypes();
+    RadioLinkStatusAdapter::registerQmlTypes();
     SwarmManager::registerQmlTypes();
+    SwarmHealthManager::registerQmlTypes();
     JoystickManager::registerQmlTypes();
 #ifdef QGC_VIEWER3D
     Viewer3DManager::registerQmlTypes();
@@ -352,6 +354,7 @@ void QGCApplication::_initForNormalAppBoot()
     MAVLinkProtocol::instance()->init();
     MultiVehicleManager::instance()->init();
     SwarmManager::instance()->init();
+    SwarmHealthManager::instance()->init();
     _qmlAppEngine = QGCCorePlugin::instance()->createQmlApplicationEngine(this);
     QObject::connect(_qmlAppEngine, &QQmlApplicationEngine::objectCreationFailed, this, QCoreApplication::quit, Qt::QueuedConnection);
     QGCCorePlugin::instance()->createRootWindow(_qmlAppEngine);

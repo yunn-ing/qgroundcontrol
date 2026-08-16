@@ -1,12 +1,18 @@
 target_sources(${CMAKE_PROJECT_NAME}
     PRIVATE
-        LinkStatusModel.cc
-        LinkStatusModel.h
         SwarmManager.cc
         SwarmManager.h
+        Health/SwarmHealthManager.cc
+        Health/SwarmHealthManager.h
+        Link/RadioLinkStatusAdapter.cc
+        Link/RadioLinkStatusAdapter.h
 )
 
-target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${CMAKE_CURRENT_SOURCE_DIR}/Health
+    ${CMAKE_CURRENT_SOURCE_DIR}/Link
+)
 
 qt_add_library(SwarmModule STATIC)
 
@@ -17,5 +23,7 @@ qt_add_qml_module(SwarmModule
     QML_FILES
         qml/FleetPanel.qml
         qml/FleetVehicleItem.qml
+        qml/RadioLinkStatusPanel.qml
+        qml/RadioLinkStatusItem.qml
     NO_PLUGIN # Required by Qt 6.6.3. TODO: Remove when no longer supported.
 )
