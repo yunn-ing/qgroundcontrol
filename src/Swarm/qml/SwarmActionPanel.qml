@@ -30,6 +30,12 @@ Item {
     readonly property bool hasSelection: QGroundControl.swarmManager.selectedCount > 0
     readonly property bool busy: _dispatcher ? _dispatcher.busy : false
     readonly property bool missionBusy: _missionDispatcher ? _missionDispatcher.busy : false
+    readonly property bool groupOperationIdle: !actionPanel.busy && !actionPanel.missionBusy
+
+    // A10.3: PAUSE reuses the A09 HOLD path (MAV_CMD_DO_REPOSITION).
+    function pauseSelectedVehicles() {
+        actionPanel._dispatcher.groupHold()
+    }
 
     implicitHeight: column.implicitHeight
 
@@ -52,32 +58,32 @@ Item {
 
             QGCButton {
                 text: qsTr("ARM")
-                enabled: actionPanel.hasSelection && !actionPanel.busy
+                enabled: actionPanel.hasSelection && actionPanel.groupOperationIdle
                 onClicked: actionPanel._dispatcher.groupArm()
             }
 
             QGCButton {
                 text: qsTr("DISARM")
-                enabled: actionPanel.hasSelection && !actionPanel.busy
+                enabled: actionPanel.hasSelection && actionPanel.groupOperationIdle
                 onClicked: actionPanel._dispatcher.groupDisarm()
             }
 
             QGCButton {
                 text: qsTr("RTL")
-                enabled: actionPanel.hasSelection && !actionPanel.busy
+                enabled: actionPanel.hasSelection && actionPanel.groupOperationIdle
                 onClicked: actionPanel._dispatcher.groupRTL()
             }
 
             QGCButton {
                 text: qsTr("LAND")
-                enabled: actionPanel.hasSelection && !actionPanel.busy
+                enabled: actionPanel.hasSelection && actionPanel.groupOperationIdle
                 onClicked: actionPanel._dispatcher.groupLand()
             }
 
             QGCButton {
                 text: qsTr("HOLD")
-                enabled: actionPanel.hasSelection && !actionPanel.busy
-                onClicked: actionPanel._dispatcher.groupHold()
+                enabled: actionPanel.hasSelection && actionPanel.groupOperationIdle
+                onClicked: actionPanel.pauseSelectedVehicles()
             }
         }
 
@@ -94,14 +100,20 @@ Item {
 
             QGCButton {
                 text: qsTr("UPLOAD TO SELECTED")
-                enabled: actionPanel.hasSelection && !actionPanel.missionBusy && actionPanel.missionController
+                enabled: actionPanel.hasSelection && actionPanel.groupOperationIdle && actionPanel.missionController
                 onClicked: actionPanel._missionDispatcher.uploadToSelected(actionPanel.missionController)
             }
 
             QGCButton {
-                text: qsTr("START SELECTED")
-                enabled: actionPanel.hasSelection && !actionPanel.missionBusy
+                text: qsTr("START / RESUME SELECTED")
+                enabled: actionPanel.hasSelection && actionPanel.groupOperationIdle
                 onClicked: actionPanel._missionDispatcher.startSelected()
+            }
+
+            QGCButton {
+                text: qsTr("PAUSE SELECTED")
+                enabled: actionPanel.hasSelection && actionPanel.groupOperationIdle
+                onClicked: actionPanel.pauseSelectedVehicles()
             }
         }
 
