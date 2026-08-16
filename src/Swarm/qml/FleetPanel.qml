@@ -57,7 +57,7 @@ Item {
 
     readonly property real _margin: ScreenTools.defaultFontPixelWidth * 0.7
 
-    implicitWidth:  330
+    implicitWidth:  400
     implicitHeight: ScreenTools.defaultFontPixelHeight * 26
 
     QGCPalette {

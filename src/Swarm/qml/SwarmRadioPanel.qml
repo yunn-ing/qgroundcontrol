@@ -8,69 +8,146 @@
  ****************************************************************************/
 
 import QtQuick
-import QtQuick.Controls
 import QtQuick.Layouts
 
 import QGroundControl
 import QGroundControl.Controls
-import QGroundControl.ScreenTools
-
-// RADIO-n <-> Serial Link <-> SYSID n mapping and validation (A12).
 
 ColumnLayout {
     id: root
 
     property var radioManager: null
 
-    spacing: ScreenTools.defaultFontPixelHeight * 0.3
+    Layout.fillWidth: true
+    spacing: 5
 
-    QGCLabel {
-        text: qsTr("RADIO LINKS")
-        font.bold: true
+    // ---------------------------------------------------------------------
+    // Header
+    // ---------------------------------------------------------------------
+
+    RowLayout {
+        Layout.fillWidth: true
+
+        QGCLabel {
+            text: qsTr("RADIO LINKS")
+            font.bold: true
+        }
+
+        Item {
+            Layout.fillWidth: true
+        }
+
+        QGCLabel {
+            visible: root.radioManager !== null
+
+            text: root.radioManager
+                  && root.radioManager.allMappingsValid
+                  ? qsTr("ALL OK")
+                  : qsTr("CHECK")
+
+            font.bold: true
+        }
     }
 
-    QGCLabel {
-        visible: root.radioManager
-
-        text: root.radioManager && root.radioManager.allMappingsValid
-              ? qsTr("ALL MAPPINGS OK")
-              : qsTr("CHECK RADIO / SYSID MAPPING")
-
-        font.bold: true
-    }
+    // ---------------------------------------------------------------------
+    // RADIO-1 ... RADIO-4
+    // ---------------------------------------------------------------------
 
     Repeater {
-        model: root.radioManager ? root.radioManager.radios : null
+        model: root.radioManager
+               ? root.radioManager.radios
+               : null
 
-        delegate: RowLayout {
-            spacing: ScreenTools.defaultFontPixelWidth * 0.5
+        delegate: Rectangle {
+            id: radioItem
 
-            QGCLabel {
-                Layout.preferredWidth: ScreenTools.defaultFontPixelWidth * 8
-                text: object ? object.logicalName : ""
-                font.bold: true
-            }
+            required property var object
 
-            QGCLabel {
-                Layout.preferredWidth: ScreenTools.defaultFontPixelWidth * 8
-                text: object ? ("EXP " + object.expectedSysId) : ""
-            }
+            Layout.fillWidth: true
 
-            QGCLabel {
-                Layout.preferredWidth: ScreenTools.defaultFontPixelWidth * 8
-                text: object
-                      ? (object.seenSysId > 0 ? "SEEN " + object.seenSysId : "SEEN -")
-                      : ""
-            }
+            implicitHeight: radioColumn.implicitHeight + 10
 
-            QGCLabel {
-                Layout.preferredWidth: ScreenTools.defaultFontPixelWidth * 9
-                text: object ? object.mappingStateText : ""
-                font.bold: true
-            }
+            radius: 3
 
-            QGCLabel {
-                text: object ? object.communicationText : ""
+            color: "transparent"
+
+            border.width: 1
+            border.color: "#606060"
+
+            ColumnLayout {
+                id: radioColumn
+
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: parent.top
+
+                anchors.leftMargin: 6
+                anchors.rightMargin: 6
+                anchors.topMargin: 5
+
+                spacing: 3
+
+                // ---------------------------------------------------------
+                // Row 1
+                //
+                // RADIO-1                         MATCH
+                // ---------------------------------------------------------
+
+                RowLayout {
+                    Layout.fillWidth: true
+
+                    QGCLabel {
+                        text: radioItem.object.logicalName
+                        font.bold: true
+                    }
+
+                    Item {
+                        Layout.fillWidth: true
+                    }
+
+                    QGCLabel {
+                        text: radioItem.object.mappingStateText
+                        font.bold: true
+                    }
+                }
+
+                // ---------------------------------------------------------
+                // Row 2
+                //
+                // EXP 1     SEEN 1             COMMS OK
+                // ---------------------------------------------------------
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 12
+
+                    QGCLabel {
+                        text:
+                            qsTr("EXP %1")
+                            .arg(
+                                radioItem.object.expectedSysId
+                            )
+                    }
+
+                    QGCLabel {
+                        text:
+                            radioItem.object.seenSysId > 0
+                            ? qsTr("SEEN %1")
+                                .arg(
+                                    radioItem.object.seenSysId
+                                )
+                            : qsTr("SEEN -")
+                    }
+
+                    Item {
+                        Layout.fillWidth: true
+                    }
+
+                    QGCLabel {
+                        text:
+                            radioItem.object.communicationText
+                    }
+                }
             }
         }
     }
