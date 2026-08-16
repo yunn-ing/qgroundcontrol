@@ -65,7 +65,7 @@ ColumnLayout {
 
             Layout.fillWidth: true
 
-            implicitHeight: radioColumn.implicitHeight + 10
+            implicitHeight: radioColumn.implicitHeight + 4
 
             radius: 3
 
@@ -83,9 +83,9 @@ ColumnLayout {
 
                 anchors.leftMargin: 6
                 anchors.rightMargin: 6
-                anchors.topMargin: 5
+                anchors.topMargin: 2
 
-                spacing: 3
+                spacing: 1
 
                 // ---------------------------------------------------------
                 // Row 1

@@ -196,59 +196,70 @@ Item {
             Layout.fillWidth: true
         }
 
-        SwarmRadioPanel {
-            Layout.fillWidth: true
-            radioManager: QGroundControl.swarmManager.radioManager
-        }
-
         // ========================================================
-        // Vehicle list
+        // Scrollable fleet body: UAV cards first, then RADIO LINKS
         // ========================================================
-        QGCListView {
-            id: fleetList
+        Flickable {
+            id: fleetScroll
 
             Layout.fillWidth: true
             Layout.fillHeight: true
 
             clip: true
-            spacing: ScreenTools.defaultFontPixelHeight * 0.4
+            contentWidth: width
+            contentHeight: fleetBody.implicitHeight
+            boundsBehavior: Flickable.StopAtBounds
 
-            model: fleetPanel._vehicles
+            ColumnLayout {
+                id: fleetBody
 
-            delegate: FleetVehicleItem {
-                required property var object
+                width: fleetScroll.width
+                spacing: ScreenTools.defaultFontPixelHeight * 0.4
 
-                width: fleetList.width
+                Repeater {
+                    model: fleetPanel._vehicles
 
-                vehicle: object
+                    delegate: FleetVehicleItem {
+                        required property var object
 
-                health: QGroundControl.swarmManager.healthManager
-                        ? QGroundControl.swarmManager.healthManager.healthForVehicle(object.id)
-                        : null
+                        Layout.fillWidth: true
 
-                active: vehicle &&
-                        fleetPanel._manager.activeVehicle === vehicle
+                        vehicle: object
 
-                selected: {
-                    fleetPanel._selectionEpoch
-                    return vehicle
-                        ? fleetPanel.vehicleSelected(vehicle.id)
-                        : false
+                        health: QGroundControl.swarmManager.healthManager
+                                ? QGroundControl.swarmManager.healthManager.healthForVehicle(object.id)
+                                : null
+
+                        active: vehicle &&
+                                fleetPanel._manager.activeVehicle === vehicle
+
+                        selected: {
+                            fleetPanel._selectionEpoch
+                            return vehicle
+                                ? fleetPanel.vehicleSelected(vehicle.id)
+                                : false
+                        }
+
+                        onActivateRequested: function(vehicle) {
+                            fleetPanel.makeActive(vehicle)
+                        }
+
+                        onSelectionToggleRequested: function(vehicle) {
+                            fleetPanel.toggleVehicleSelection(vehicle)
+                        }
+                    }
                 }
 
-                onActivateRequested: function(vehicle) {
-                    fleetPanel.makeActive(vehicle)
+                QGCLabel {
+                    Layout.fillWidth: true
+                    visible: fleetPanel.vehicleCount === 0
+                    text: qsTr("No vehicles connected")
                 }
 
-                onSelectionToggleRequested: function(vehicle) {
-                    fleetPanel.toggleVehicleSelection(vehicle)
+                SwarmRadioPanel {
+                    Layout.fillWidth: true
+                    radioManager: QGroundControl.swarmManager.radioManager
                 }
-            }
-
-            QGCLabel {
-                anchors.centerIn: parent
-                visible: fleetPanel.vehicleCount === 0
-                text: qsTr("No vehicles connected")
             }
         }
     }
