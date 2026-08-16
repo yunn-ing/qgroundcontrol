@@ -62,6 +62,7 @@ class SimUav:
         # A10.2S: flight mode state (set via SET_MODE).
         self.base_mode = mavutil.mavlink.MAV_MODE_FLAG_CUSTOM_MODE_ENABLED
         self.custom_mode = 0
+        self.mode_policy = "accept"   # accept / timeout
 
         # A10S: per-vehicle mission upload policy + bookkeeping.
         self.mission_policy = "accept"   # accept / deny / timeout
@@ -278,12 +279,21 @@ class SimUav:
         print(
             f"RX SET_MODE uav={self.sysid} "
             f"base_mode={int(msg.base_mode)} "
-            f"custom_mode={int(msg.custom_mode)}",
+            f"custom_mode={int(msg.custom_mode)} "
+            f"policy={self.mode_policy}",
             flush=True,
         )
 
         if self.muted:
             print(f"SET_MODE SUPPRESSED uav={self.sysid} mute=on", flush=True)
+            return
+
+        if self.mode_policy == "timeout":
+            print(
+                f"SET_MODE SUPPRESSED uav={self.sysid} "
+                f"policy=timeout",
+                flush=True,
+            )
             return
 
         # SET_MODE does not control armed state; that stays with
@@ -534,6 +544,7 @@ commands:
             for u in fleet.values():
                 print(
                     f"UAV{u.sysid}: armed={u.armed} base_mode={u.base_mode} custom_mode={u.custom_mode} "
+                    f"mode_policy={u.mode_policy} "
                     f"ack={u.ack_policy} loss={u.drop_rate:.2f} "
                     f"hb={u.heartbeat_enabled} telemetry={u.telemetry_enabled} "
                     f"mute={u.muted} battery={u.battery} gps={u.gps_fix} "
@@ -575,6 +586,13 @@ commands:
                 print(f"UAV{uav.sysid} mission={policy.upper()}")
             else:
                 print("invalid mission policy (accept/deny/timeout)")
+        elif cmd == "mode":
+            policy = args[2].lower()
+            if policy in ("accept", "timeout"):
+                uav.mode_policy = policy
+                print(f"UAV{uav.sysid} mode={policy.upper()}")
+            else:
+                print("invalid mode policy (accept/timeout)")
         elif cmd == "recover":
             uav.drop_rate = 0.0
             uav.heartbeat_enabled = True
@@ -584,6 +602,7 @@ commands:
             uav.gps_fix = 3
             uav.ack_policy = "accept"
             uav.armed = False
+            uav.mode_policy = "accept"
             uav.mission_policy = "accept"
             uav.mission_items = []
             uav._mission_upload_items = []
