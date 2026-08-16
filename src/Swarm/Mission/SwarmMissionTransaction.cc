@@ -90,7 +90,8 @@ void SwarmMissionTargetResult::onSendComplete(bool error)
     State newState;
     if (!error) {
         newState = Succeeded;
-    } else if (_errorCode == PlanManager::AckTimeoutError) {
+    } else if (_errorCode == PlanManager::AckTimeoutError ||
+               _errorCode == PlanManager::MaxRetryExceeded) {
         newState = TimedOut;
     } else {
         newState = Failed;

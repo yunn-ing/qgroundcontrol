@@ -51,6 +51,7 @@ Item {
     property bool   _isFullWindowItemDark:  _mainWindowIsMap ? mapControl.isSatelliteMap : true
     property var    _activeVehicle:         QGroundControl.multiVehicleManager.activeVehicle
     property var    _missionController:     _planController.missionController
+    property var    swarmMissionController:  null
     property var    _geoFenceController:    _planController.geoFenceController
     property var    _rallyPointController:  _planController.rallyPointController
     property real   _margins:               ScreenTools.defaultFontPixelWidth / 2
@@ -157,7 +158,7 @@ Item {
             height:             Math.min(parent.height * 0.75, ScreenTools.defaultFontPixelHeight * 28)
             z:                  QGroundControl.zOrderTopMost - 1
             visible:            !QGroundControl.videoManager.fullScreen
-            missionController:  _missionController
+            missionController:  swarmMissionController
         }
 
         // Development tool for visualizing the insets for a paticular layer, show if needed
