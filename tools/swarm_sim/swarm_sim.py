@@ -59,6 +59,10 @@ class SimUav:
         self.ack_policy = "accept"   # accept / deny / timeout
         self.armed = False
 
+        # A10.2S: flight mode state (set via SET_MODE).
+        self.base_mode = mavutil.mavlink.MAV_MODE_FLAG_CUSTOM_MODE_ENABLED
+        self.custom_mode = 0
+
         # A10S: per-vehicle mission upload policy + bookkeeping.
         self.mission_policy = "accept"   # accept / deny / timeout
         self.mission_items = []
@@ -88,7 +92,10 @@ class SimUav:
         if self._drop():
             return
 
-        base_mode = mavutil.mavlink.MAV_MODE_FLAG_CUSTOM_MODE_ENABLED
+        base_mode = (
+            self.base_mode
+            & ~mavutil.mavlink.MAV_MODE_FLAG_SAFETY_ARMED
+        )
         if self.armed:
             base_mode |= mavutil.mavlink.MAV_MODE_FLAG_SAFETY_ARMED
 
@@ -96,7 +103,7 @@ class SimUav:
             mavutil.mavlink.MAV_TYPE_QUADROTOR,
             mavutil.mavlink.MAV_AUTOPILOT_PX4,
             base_mode,
-            0,
+            self.custom_mode,
             mavutil.mavlink.MAV_STATE_ACTIVE,
         )
 
@@ -217,6 +224,8 @@ class SimUav:
                 msg_type = msg.get_type()
                 if msg_type == "COMMAND_LONG":
                     self._handle_command_long(msg)
+                elif msg_type == "SET_MODE":
+                    self._handle_set_mode(msg)
                 elif msg_type == "MISSION_COUNT":
                     self._handle_mission_count(msg)
                 elif msg_type == "MISSION_ITEM_INT":
@@ -259,6 +268,38 @@ class SimUav:
 
         if msg.command == mavutil.mavlink.MAV_CMD_COMPONENT_ARM_DISARM:
             self.armed = (msg.param1 == 1.0)
+
+    def _handle_set_mode(self, msg):
+        target_system = int(getattr(msg, "target_system", 0))
+
+        if target_system not in (0, self.sysid):
+            return
+
+        print(
+            f"RX SET_MODE uav={self.sysid} "
+            f"base_mode={int(msg.base_mode)} "
+            f"custom_mode={int(msg.custom_mode)}",
+            flush=True,
+        )
+
+        if self.muted:
+            print(f"SET_MODE SUPPRESSED uav={self.sysid} mute=on", flush=True)
+            return
+
+        # SET_MODE does not control armed state; that stays with
+        # COMMAND_LONG (MAV_CMD_COMPONENT_ARM_DISARM).
+        self.base_mode = (
+            int(msg.base_mode)
+            & ~mavutil.mavlink.MAV_MODE_FLAG_SAFETY_ARMED
+        )
+        self.custom_mode = int(msg.custom_mode)
+
+        print(
+            f"MODE UPDATED uav={self.sysid} "
+            f"base_mode={self.base_mode} "
+            f"custom_mode={self.custom_mode}",
+            flush=True,
+        )
 
     # -- mission protocol (A10S) ------------------------------------------
     def _mission_target_ok(self, msg):
@@ -492,7 +533,8 @@ commands:
         if cmd == "status":
             for u in fleet.values():
                 print(
-                    f"UAV{u.sysid}: armed={u.armed} ack={u.ack_policy} loss={u.drop_rate:.2f} "
+                    f"UAV{u.sysid}: armed={u.armed} base_mode={u.base_mode} custom_mode={u.custom_mode} "
+                    f"ack={u.ack_policy} loss={u.drop_rate:.2f} "
                     f"hb={u.heartbeat_enabled} telemetry={u.telemetry_enabled} "
                     f"mute={u.muted} battery={u.battery} gps={u.gps_fix} "
                     f"mission={u.mission_policy} mission_items={len(u.mission_items)} "
