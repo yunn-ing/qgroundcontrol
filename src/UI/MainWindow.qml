@@ -263,10 +263,11 @@ ApplicationWindow {
         color:          QGroundControl.globalPalette.window
     }
 
-    FlyView { 
+    FlyView {
         id:                     flyView
         anchors.fill:           parent
         utmspSendActTrigger:    _utmspSendActTrigger
+        swarmMissionController: planView._planMasterController.missionController
     }
 
     PlanView {
