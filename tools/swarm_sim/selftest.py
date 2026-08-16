@@ -100,6 +100,15 @@ def main():
     gcs.mav.command_long_send(2, 1, mavutil.mavlink.MAV_CMD_COMPONENT_ARM_DISARM, 0, 1.0, 0, 0, 0, 0, 0, 0)
     ack = recv_until(gcs, lambda m: m.get_type() == "COMMAND_ACK", 1.5)
     check("target_system=2 ignored by UAV1", ack is None)
+
+    # mute overrides ACK: even with accept, no ACK is sent while muted
+    fleet[1].ack_policy = "accept"
+    fleet[1].armed = False  # known start state
+    fleet[1].muted = True
+    arm()
+    ack = recv_until(gcs, lambda m: m.get_type() == "COMMAND_ACK", 1.5)
+    check("mute overrides ACK (no ACK, armed unchanged)", ack is None and not fleet[1].armed)
+    fleet[1].muted = False
     gcs.close()
 
     for uav in fleet.values():

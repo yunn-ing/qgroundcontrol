@@ -226,16 +226,21 @@ class SimUav:
             flush=True,
         )
 
+        if self.muted:
+            print("ACK SUPPRESSED uav=%d mute=on" % self.sysid, flush=True)
+            return
+
         if self.ack_policy == "timeout":
+            print("ACK SUPPRESSED uav=%d policy=timeout" % self.sysid, flush=True)
             return  # deliberately no ACK
 
         if self.ack_policy == "deny":
             self.connection.mav.command_ack_send(msg.command, mavutil.mavlink.MAV_RESULT_DENIED)
-            print("TX ACK DENIED uav=%d command=%d" % (self.sysid, msg.command), flush=True)
+            print("TX ACK uav=%d command=%d result=DENIED" % (self.sysid, msg.command), flush=True)
             return
 
         self.connection.mav.command_ack_send(msg.command, mavutil.mavlink.MAV_RESULT_ACCEPTED)
-        print("TX ACK ACCEPTED uav=%d command=%d" % (self.sysid, msg.command), flush=True)
+        print("TX ACK uav=%d command=%d result=ACCEPTED" % (self.sysid, msg.command), flush=True)
 
         if msg.command == mavutil.mavlink.MAV_CMD_COMPONENT_ARM_DISARM:
             self.armed = (msg.param1 == 1.0)
