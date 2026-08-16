@@ -11,6 +11,8 @@
 
 #include "Command/SwarmCommandDispatcher.h"
 #include "Command/SwarmCommandTransaction.h"
+#include "Mission/SwarmMissionDispatcher.h"
+#include "Mission/SwarmMissionTransaction.h"
 #include "MultiVehicleManager.h"
 #include "QGCLoggingCategory.h"
 #include "QmlObjectListModel.h"
@@ -41,6 +43,8 @@ void SwarmManager::registerQmlTypes()
     (void) qmlRegisterUncreatableType<SwarmManager>("QGroundControl", 1, 0, "SwarmManager", "Reference only");
     (void) qmlRegisterUncreatableType<SwarmCommandDispatcher>("QGroundControl", 1, 0, "SwarmCommandDispatcher", "Reference only");
     (void) qmlRegisterUncreatableType<SwarmCommandTransaction>("QGroundControl", 1, 0, "SwarmCommandTransaction", "Reference only");
+    (void) qmlRegisterUncreatableType<SwarmMissionDispatcher>("QGroundControl", 1, 0, "SwarmMissionDispatcher", "Reference only");
+    (void) qmlRegisterUncreatableType<SwarmMissionTransaction>("QGroundControl", 1, 0, "SwarmMissionTransaction", "Reference only");
 }
 
 void SwarmManager::init()
@@ -52,6 +56,7 @@ void SwarmManager::init()
     _multiVehicleManager = MultiVehicleManager::instance();
     _selectedVehicles = _multiVehicleManager->selectedVehicles();
     _commandDispatcher = new SwarmCommandDispatcher(this);
+    _missionDispatcher = new SwarmMissionDispatcher(this);
 
     // Fleet size: vehicles model append/remove -> countChanged; clear -> modelReset.
     if (QmlObjectListModel* const vehicles = _multiVehicleManager->vehicles()) {

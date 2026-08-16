@@ -35,6 +35,8 @@ Item {
     readonly property var _vehicles: _manager.vehicles
     readonly property var _selectedVehicles: _manager.selectedVehicles
 
+    property var missionController: null
+
     // QmlObjectListModel::clear() (deselectAllVehicles) emits modelReset, not
     // countChanged. Bump an epoch on both so any binding that depends on the
     // selection re-evaluates. This is a version counter, not selection data.
@@ -183,9 +185,14 @@ Item {
         // ========================================================
         SwarmActionPanel {
             Layout.fillWidth: true
+            missionController: fleetPanel.missionController
         }
 
         SwarmCommandResultPanel {
+            Layout.fillWidth: true
+        }
+
+        SwarmMissionResultPanel {
             Layout.fillWidth: true
         }
 

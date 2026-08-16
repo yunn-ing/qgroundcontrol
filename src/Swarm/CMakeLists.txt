@@ -6,6 +6,10 @@ target_sources(${CMAKE_PROJECT_NAME}
         Command/SwarmCommandDispatcher.h
         Command/SwarmCommandTransaction.cc
         Command/SwarmCommandTransaction.h
+        Mission/SwarmMissionDispatcher.cc
+        Mission/SwarmMissionDispatcher.h
+        Mission/SwarmMissionTransaction.cc
+        Mission/SwarmMissionTransaction.h
         Health/SwarmHealthManager.cc
         Health/SwarmHealthManager.h
         Link/RadioLinkStatusAdapter.cc
@@ -15,6 +19,7 @@ target_sources(${CMAKE_PROJECT_NAME}
 target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${CMAKE_CURRENT_SOURCE_DIR}/Command
+    ${CMAKE_CURRENT_SOURCE_DIR}/Mission
     ${CMAKE_CURRENT_SOURCE_DIR}/Health
     ${CMAKE_CURRENT_SOURCE_DIR}/Link
 )
@@ -32,5 +37,6 @@ qt_add_qml_module(SwarmModule
         qml/RadioLinkStatusItem.qml
         qml/SwarmActionPanel.qml
         qml/SwarmCommandResultPanel.qml
+        qml/SwarmMissionResultPanel.qml
     NO_PLUGIN # Required by Qt 6.6.3. TODO: Remove when no longer supported.
 )

@@ -157,6 +157,7 @@ Item {
             height:             Math.min(parent.height * 0.75, ScreenTools.defaultFontPixelHeight * 28)
             z:                  QGroundControl.zOrderTopMost - 1
             visible:            !QGroundControl.videoManager.fullScreen
+            missionController:  _missionController
         }
 
         // Development tool for visualizing the insets for a paticular layer, show if needed

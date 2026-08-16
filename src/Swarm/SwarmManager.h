@@ -16,6 +16,7 @@
 class MultiVehicleManager;
 class QmlObjectListModel;
 class SwarmCommandDispatcher;
+class SwarmMissionDispatcher;
 class Vehicle;
 
 Q_DECLARE_LOGGING_CATEGORY(SwarmManagerLog)
@@ -35,9 +36,11 @@ class SwarmManager : public QObject
     Q_MOC_INCLUDE("MultiVehicleManager.h")
     Q_MOC_INCLUDE("Vehicle.h")
     Q_MOC_INCLUDE("SwarmCommandDispatcher.h")
+    Q_MOC_INCLUDE("SwarmMissionDispatcher.h")
 
     Q_PROPERTY(QmlObjectListModel*     selectedVehicles  READ selectedVehicles  CONSTANT)
     Q_PROPERTY(SwarmCommandDispatcher* commandDispatcher READ commandDispatcher CONSTANT)
+    Q_PROPERTY(SwarmMissionDispatcher* missionDispatcher READ missionDispatcher CONSTANT)
     Q_PROPERTY(int                     vehicleCount      READ vehicleCount      NOTIFY fleetChanged)
     Q_PROPERTY(int                     selectedCount     READ selectedCount     NOTIFY selectionChanged)
     Q_PROPERTY(bool                    allSelected       READ allSelected       NOTIFY selectionChanged)
@@ -54,6 +57,7 @@ public:
 
     QmlObjectListModel* selectedVehicles() const { return _selectedVehicles; }
     SwarmCommandDispatcher* commandDispatcher() const { return _commandDispatcher; }
+    SwarmMissionDispatcher* missionDispatcher() const { return _missionDispatcher; }
     int          vehicleCount()   const;
     int          selectedCount()  const;
     bool         allSelected()    const;
@@ -74,5 +78,6 @@ private:
     MultiVehicleManager*     _multiVehicleManager = nullptr;
     QmlObjectListModel*      _selectedVehicles    = nullptr;
     SwarmCommandDispatcher*  _commandDispatcher   = nullptr;
+    SwarmMissionDispatcher*  _missionDispatcher   = nullptr;
     bool _initialized = false;
 };
