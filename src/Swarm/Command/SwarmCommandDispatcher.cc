@@ -31,15 +31,30 @@ bool SwarmCommandDispatcher::busy() const
 
 void SwarmCommandDispatcher::groupArm()
 {
-    _start(true);
+    _start(SwarmCommandTransaction::Action::Arm);
 }
 
 void SwarmCommandDispatcher::groupDisarm()
 {
-    _start(false);
+    _start(SwarmCommandTransaction::Action::Disarm);
 }
 
-void SwarmCommandDispatcher::_start(bool arm)
+void SwarmCommandDispatcher::groupRTL()
+{
+    _start(SwarmCommandTransaction::Action::RTL);
+}
+
+void SwarmCommandDispatcher::groupLand()
+{
+    _start(SwarmCommandTransaction::Action::Land);
+}
+
+void SwarmCommandDispatcher::groupHold()
+{
+    _start(SwarmCommandTransaction::Action::Hold);
+}
+
+void SwarmCommandDispatcher::_start(SwarmCommandTransaction::Action action)
 {
     if (busy()) {
         qCWarning(SwarmCommandDispatcherLog) << "Rejecting group command: a transaction is already running";
@@ -67,7 +82,7 @@ void SwarmCommandDispatcher::_start(bool arm)
         _currentTransaction->deleteLater();
     }
 
-    auto* transaction = new SwarmCommandTransaction(snapshot, arm, this);
+    auto* transaction = new SwarmCommandTransaction(snapshot, action, this);
     _currentTransaction = transaction;
 
     (void) connect(transaction, &SwarmCommandTransaction::completed, this, &SwarmCommandDispatcher::_onTransactionCompleted);

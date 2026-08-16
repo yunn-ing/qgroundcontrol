@@ -12,6 +12,8 @@
 #include "QGCLoggingCategory.h"
 #include "QmlObjectListModel.h"
 
+#include <cmath>
+
 QGC_LOGGING_CATEGORY(SwarmCommandTransactionLog, "qgc.swarm.command.transaction")
 
 SwarmCommandTargetResult::SwarmCommandTargetResult(Vehicle* vehicle, SwarmCommandTransaction* transaction)
@@ -115,9 +117,9 @@ void SwarmCommandTargetResult::_ackHandler(void* resultHandlerData, int /*compId
     self->_applyResult(ack, failureCode);
 }
 
-SwarmCommandTransaction::SwarmCommandTransaction(const QList<Vehicle*>& targets, bool arm, QObject* parent)
+SwarmCommandTransaction::SwarmCommandTransaction(const QList<Vehicle*>& targets, Action action, QObject* parent)
     : QObject(parent)
-    , _arm(arm)
+    , _action(action)
 {
     _results = new QmlObjectListModel(this);
 
@@ -152,11 +154,47 @@ void SwarmCommandTransaction::start()
         ackHandlerInfo.resultHandler = &SwarmCommandTargetResult::_ackHandler;
         ackHandlerInfo.resultHandlerData = target;
 
-        vehicle->sendMavCommandWithHandler(
-            &ackHandlerInfo,
-            vehicle->defaultComponentId(),
-            MAV_CMD_COMPONENT_ARM_DISARM,
-            _arm ? 1.0f : 0.0f);
+        switch (_action) {
+        case Action::Arm:
+            vehicle->sendMavCommandWithHandler(
+                &ackHandlerInfo,
+                vehicle->defaultComponentId(),
+                MAV_CMD_COMPONENT_ARM_DISARM,
+                1.0f);
+            break;
+        case Action::Disarm:
+            vehicle->sendMavCommandWithHandler(
+                &ackHandlerInfo,
+                vehicle->defaultComponentId(),
+                MAV_CMD_COMPONENT_ARM_DISARM,
+                0.0f);
+            break;
+        case Action::RTL:
+            vehicle->sendMavCommandWithHandler(
+                &ackHandlerInfo,
+                vehicle->defaultComponentId(),
+                MAV_CMD_NAV_RETURN_TO_LAUNCH);
+            break;
+        case Action::Land:
+            vehicle->sendMavCommandWithHandler(
+                &ackHandlerInfo,
+                vehicle->defaultComponentId(),
+                MAV_CMD_NAV_LAND);
+            break;
+        case Action::Hold:
+            vehicle->sendMavCommandWithHandler(
+                &ackHandlerInfo,
+                vehicle->defaultComponentId(),
+                MAV_CMD_DO_REPOSITION,
+                -1.0f,
+                MAV_DO_REPOSITION_FLAGS_CHANGE_MODE,
+                0.0f,
+                NAN,
+                NAN,
+                NAN,
+                NAN);
+            break;
+        }
 
         target->_markSent();
     }
