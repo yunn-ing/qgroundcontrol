@@ -49,15 +49,17 @@ QGC 地面站    C:\code\desktop_develop\qgroundcontrol   分支 swarm-qgc-base-
 | --- | --- | --- |
 | A01 | QGC 基线审计 | ✅ 完成(结果在 `agents/A01-baseline-audit-RESULT.md`) |
 | A02 | Generic Radio Serial Link(Force DTR Low) | ✅ 合入 base;T02 硬件验收待做(硬件已就绪 COM22/115200) |
-| A03 | Radio Link Status UI | ✅ 重构为 RadioLinkStatusAdapter(只读/RADIO-n)+ 软件轨验收通过 |
+| A03 | Radio Link Status UI | ✅ 状态显示 PASS(4 条 RADIO-n 独立显示 CONNECTED/OFFLINE);多链路 Connect/Disconnect 控制 NOT IMPLEMENTED(连接管理用 QGC Comm Links,见下方 KNOWN UX ISSUE) |
 | A04S | 4-UAV MAVLink 模拟器 | ✅ 重构:4 独立 UDP(14650-14653)+ console 故障注入 + 单实例防护 + 固定 heading;故障注入实测有效 |
 | A05S | MultiVehicle 验证(模拟) | ✅ PASS(4 Vehicle + 故障注入实测,见 07-facts MEASURED) |
 | A06 | Fleet 多机 UI | ✅ 重写为极简卡片(active/selected 分离),验收通过 |
 | A07 | 单选/多选逻辑 | ✅ active≠selected 分离验证通过,冻结 |
-| A08 | SwarmManager Core | 🔶 回退到 selection-only(移除 group command + dispatcher 集成),待重做 |
+| A08 | SwarmManager Core | ✅ 框架已实现(feat/swarm-manager-v2 @ 8d578f7ff):vehicleCount/selectedCount/allSelected/selectedSysIds + fleetChanged/selectionChanged,不发命令、无第二套 selection;待 QML 绑定验收 |
 | A08H | Basic Health | 🔶 代码已写(SwarmHealthManager),但 Fleet 极简版移除了 Health 列,后续接回 |
 | A09 | Group Command | 待启动 |
 | A10-A12, V2 | 后续 | 待启动 |
+
+**KNOWN UX ISSUE(A03.1)**:Link Status 页面点一条 Connect 后整页进入加载态、无法继续操作其他链路。当前定界:A03 只做状态显示,多链路 Connect/Disconnect 由 QGC 原生 Comm Links 承担。后续产品化再做 `A03.1 Multi-Link Connection Controls`(每行独立 Idle/Connecting/Connected/Error + Connect/Disconnect 按钮),不阻塞 A08。
 
 **A01 审计核心结论**:QGC 5.0 已原生具备多机地图显示 / 多选 UI / 批量 Arm/Disarm/Start/Pause / 460800 / 多 Vehicle 自动创建;`vehicles`/`selectedVehicles` 都是 `QmlObjectListModel`,`activeVehicle`(单机主视角)与 `selectedVehicles`(多选执行集)独立。
 
