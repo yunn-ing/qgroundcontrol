@@ -56,7 +56,7 @@ QGC 地面站    C:\code\desktop_develop\qgroundcontrol   分支 swarm-qgc-base-
 | A07 | 单选/多选逻辑 | ✅ active≠selected 分离验证通过,冻结 |
 | A08 | SwarmManager Core | ✅ PASS(feat/swarm-manager-v2 @ 8d578f7ff):vehicleCount/selectedCount/allSelected/selectedSysIds + fleetChanged/selectionChanged,不发命令、无第二套 selection;验收含 mute 掉线(vehicleCount 保持 4,健康判断留 A11) |
 | A08H | Basic Health | 🔶 代码已写(SwarmHealthManager),但 Fleet 极简版移除了 Health 列,后续接回 |
-| A09 | Group Command | 待启动 |
+| A09 | Group Command | ✅ PASS(feat/swarm-command):ARM/DISARM/RTL/LAND/HOLD 五动作群组命令,immutable selection snapshot + 逐机 ACK(SUCCESS/REJECTED/TIMEOUT),单机失败不阻塞其余 |
 | A10-A12, V2 | 后续 | 待启动 |
 
 **KNOWN UX ISSUE(A03.1)**:Link Status 页面点一条 Connect 后整页进入加载态、无法继续操作其他链路。当前定界:A03 只做状态显示,多链路 Connect/Disconnect 由 QGC 原生 Comm Links 承担。后续产品化再做 `A03.1 Multi-Link Connection Controls`(每行独立 Idle/Connecting/Connected/Error + Connect/Disconnect 按钮),不阻塞 A08。
