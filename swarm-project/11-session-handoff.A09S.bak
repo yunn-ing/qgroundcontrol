@@ -1,0 +1,146 @@
+# 会话摘要（无损恢复 / 维持框架）
+
+> 用途：LLM 上下文丢失后恢复对话、维持原有开发框架。记录本会话全部关键决策、进度、bug、git 状态。
+> 配套机器可读进度：见同目录 `progress.json`。
+
+---
+
+## 1. 项目目标
+
+- **QGC 集群地面站**：在 QGC 上开发 4 架 PX4 无人机集群地面站，4 条独立 FLRC 数传链路承载集群数据（原装 ELRS RC 遥控链路独立、人工遥控优先）。
+  - **V1**：多机发现 / Fly 页多机显示 / 单选多选 / 单机控制（Arm/Takeoff/Hold/Mission/RTL/Land）/ 集群控制（Group Arm/Disarm/RTL/Land/Hold + Group Mission Upload/Start/Resume/Pause）/ 故障管理（Link/Vehicle/Heartbeat/Command 分类，单机故障不阻塞其他机）/ 日志 / MAVLink 带宽管理。
+  - **V2**：Leader/Follower 编队。
+- **固件（数传）**：自研 BAYCKRC 2.4G 半双工点对点透明 UART 数传（ESP8285 + SX1281 FLRC + 对称 TDD + Go-Back-N ARQ）。**915M / SX1276 尚未 bring-up，禁止假设 2.4G 的 PHY / 60B / 2ms guard 能直接复制**。
+
+## 2. 目录结构
+
+```text
+QGC 地面站   C:\code\desktop_develop\qgroundcontrol
+固件(数传)   C:\github\ExpressLRS
+swarm-project/  00-README ~ 11-session-handoff.md + progress.json + agents/
+src/Swarm/      Swarm 业务代码(C++ + qml)
+  Command/      A09 群组命令
+  Mission/      A10 群组任务
+  Health/       A11 健康
+  Link/         A12 射频映射
+  qml/          FleetPanel / FleetVehicleItem / SwarmActionPanel /
+                SwarmCommandResultPanel / SwarmMissionResultPanel /
+                SwarmMissionStartResultPanel / SwarmHealthPanel / SwarmRadioPanel
+tools/swarm_sim/ 4-UAV MAVLink 模拟器(非生产测试工具)
+```
+
+## 3. 完成的功能（任务进度）
+
+| 编号 | 任务 | 状态 |
+| --- | --- | --- |
+| A01 | QGC 基线审计 | ✅ |
+| A02 | Generic Radio Serial Link（Force DTR Low） | ✅ 合入 base |
+| A03 | Radio Link Status UI | ✅ 状态显示 PASS；多链路 Connect 控制 NOT IMPLEMENTED |
+| A04S | 4-UAV MAVLink 模拟器 | ✅ 4 独立 UDP(14650-14653) + 单实例防护 |
+| A05S | MultiVehicle 验证（模拟） | ✅ |
+| A06 | Fleet 多机 UI | ✅ 极简卡片(active/selected 分离) |
+| A07 | 单选/多选逻辑 | ✅ activeVehicle ≠ selectedVehicles |
+| A08 | SwarmManager Core | ✅ PASS |
+| A08H | Basic Health | ✅（后被 A11 重写） |
+| **A09** | **Group Command（ARM/DISARM/RTL/LAND/HOLD）** | ✅ **PASS / FROZEN**（selection snapshot + 逐机 ACK，SUCCESS/REJECTED/TIMEOUT） |
+| **A10** | **Group Mission（Upload/Start/Resume/Pause）** | ✅ **PASS / FROZEN**（Terminate DEFERRED，无安全语义） |
+| **A11** | **HealthManager（heartbeat/telemetry freshness）** | ✅ **PASS / FROZEN**（独立 HB watchdog + ATT/POS/GPS/BAT/COMMS freshness） |
+| **A12** | **Radio Mapping（RADIO-n ↔ SYSID n）** | 🔶 **代码+UI 完成，未硬件验收**（UDP 模拟器无法测 MATCH） |
+| A09S/A10S/A10.2S | 模拟器补丁 | ✅ COMMAND_ACK / mission upload / SET_MODE / mode 故障注入 |
+
+## 4. 正在开发的功能
+
+- **A12 硬件验收**：RADIO-1~4 真实 Serial Link → SYSID 1~4 映射/校验（接错线 → MISMATCH，断链 → NO VEHICLE / COMMS LOST）。
+- **A12S test link**（可选）：让模拟器也能测 radio 映射的专用 link。
+
+## 5. 关键技术（决策 + 实测事实）
+
+### 已冻结决策
+1. **不重写 MAVLink 路由器 / Vehicle 管理器**，直接在 QGC 原生 `LinkManager → MAVLinkProtocol → MultiVehicleManager → Vehicle` 上开发。
+2. **产品 / 测试分支分离**：产品代码在 `feat/swarm-*`，模拟器在 `test/*`，互不混入。
+3. **Group Command/Mission 用 selection snapshot + 逐机 transaction**，复用 `Vehicle::sendMavCommandWithHandler`（A09）/ `MissionController::sendItemsToVehicle`（A10 上传）/ `setFlightMode+setArmed`（A10 Start）。
+4. **发出去 ≠ 成功**：SUCCESS 必须来自真实 ACK / 状态闭环（armed+missionMode）。
+5. **A11 独立 freshness**：`Vehicle` 加薄桥 `telemetryFreshnessReceived(stream)`，Swarm 不解析 MAVLink bytes；基于报文到达时间，不基于值变化。
+6. **A12 不记录射频型号**：QGC 只认 `RADIO-n ↔ Serial Link ↔ SYSID n`，换 2.4G/915M 不改上层。
+
+### 关键 API 事实（实测，勿猜）
+- `Vehicle::sendMavCommandWithHandler(const MavCmdAckHandlerInfo_t*, int compId, MAV_CMD, float param1..7=0)` —— A09 逐机 ACK 绑定用这个。
+- `MavCmdResultFailureCode_t { CommandResultOnly=0, NoResponseToCommand=1, DuplicateCommand=2 }`。
+- `mavCommandResult(int vehicleId, int targetComponent, int command, int ackResult, int failureCode)` —— failureCode 是 int（枚举值）。
+- `PlanManager::sendComplete(bool error)` / `error(int errorCode, QString)` / `ErrorCode_t::AckTimeoutError / MaxRetryExceeded`（A10 上传超时映射）。
+- `MissionController::visualItems()` / `sendItemsToVehicle(Vehicle*, QmlObjectListModel*)`（static，public）。
+- `VehicleLinkManager::primaryLinkName()` / `communicationLost()` / `primaryLinkChanged` / `communicationLostChanged` / `linkNamesChanged`（A12 用）。
+- `Vehicle::_id`（Mavlink system id，非 `_systemID`）。
+- **pymavlink 方言是 MAVLink1 风格**：`mission_ack_send/mission_request_int_send` 第 4 参是 `force_mavlink1`，无 `mission_type` 字段（A10S 模拟器已按此实现）。
+
+### 坑（已踩）
+- `QmlObjectListModel::clear()` 发 modelReset 不发 countChanged（依赖 count 的绑定要同时监听 modelReset）。
+- Qt6 delegate `required property var object` + `vehicle: object` 模式。
+- **const 方法里 `_vehicles.get(i)` 返回 `const QObject*`，`qobject_cast<非const*>` 会 static_assert 失败** → 去掉 `_find/_radio/healthForVehicle` 的 `const`。
+- `QGC_VIEWER3D` 默认 ON，`build_configure.bat` 里写 OFF 会导致 FlyView 启动失败（已改 ON）。
+- Windows：QGC 运行中 link 会 LNK1168（先关 QGC 再 build）。
+
+## 6. 重要文件说明
+
+```text
+src/Swarm/SwarmManager.h/.cc       单例，持有 command/mission/health/radio 四个 manager
+src/Swarm/Command/                 A09 SwarmCommandDispatcher + SwarmCommandTransaction
+src/Swarm/Mission/                 A10 SwarmMissionDispatcher/Transaction + SwarmMissionStartTransaction
+src/Swarm/Health/                  A11 SwarmHealthManager + SwarmVehicleHealth(freshness)
+src/Swarm/Link/                    A12 SwarmRadioManager + SwarmRadioEndpoint
+src/Swarm/qml/FleetPanel.qml       FLEET 面板(Flickable 滚动体 = UAV 卡片 + RADIO)
+src/Swarm/qml/FleetVehicleItem.qml 每机卡片(checkbox + active + health 摘要)
+src/Swarm/qml/SwarmActionPanel.qml GROUP ACTIONS(GridLayout) + GROUP MISSION(竖排)
+src/Vehicle/Vehicle.h/.cc          唯一 Vehicle 改动：telemetryFreshnessReceived 薄桥
+tools/swarm_sim/swarm_sim.py       4-UAV 模拟器(SimUav,ack/mode/mission 故障注入)
+```
+
+## 7. 已知问题
+
+1. **A12 radio 映射未硬件验收**：UDP 模拟器 link 名不是 RADIO-n → 显示 NO VEHICLE。
+2. **915M/SX1276 固件未写**：需先审真实 Generic900/SX127xDriver，禁止假设 PHY。
+3. **A03 多链路 Connect/Disconnect NOT IMPLEMENTED**（用 QGC Comm Links）。
+4. **A10.3c Terminate DEFERRED**：无安全语义（emergencyStop 是停机不是结束任务）。
+5. `swarm_sim_legacy.py`（旧 Vehicle 单 UDP 模拟器）在 feat 分支已改名，仅历史遗留。
+
+## 8. 下一步要做什么
+
+1. **A12 硬件验收**：4 套真实 USB-TTL 命名为 RADIO-1~4，验证 MATCH / MISMATCH / NO VEHICLE / COMMS LOST，并重跑 A08/A09/A10/A11 确认换型号不改产品代码。
+2. **915M firmware**：先审 SX1276，再补 PHY。
+3. （可选）A12S test link 让模拟器能测 radio 映射。
+
+## 9. 不能改动 / 需要注意的约束
+
+- **禁止改**：`Vehicle`（除 A11 已加的 telemetryFreshnessReceived）、`MultiVehicleManager`、`MAVLinkProtocol`、`LinkManager`、`SerialLink`。
+- **产品 / 模拟器分支分离**：`tools/swarm_sim/*` 不进产品 commit；产品代码在 `feat/swarm-*`。
+- **不硬编码**：波特率（115200/460800 走配置）、射频型号（2.4G/915M）、`RADIO-n=SysID n`（SysID 来自 observed HEARTBEAT）。
+- **selection snapshot contract**：点击瞬间冻结 selectedVehicles，transaction 期间不重读 live selection；单机失败不阻塞其他机；transaction 完成前拒绝新操作。
+- **未跟踪文件勿提交**：`.claude/`、`e -File -Include *.cmake,CMakeLists.txt`（误操作）、`__pycache__/`。
+
+## Git 分支与关键 commit
+
+```text
+feat/swarm-mission（产品线，A09-A12）
+  179fce346  fix: move radio panel below fleet and make body scrollable
+  b41f61b79  refactor: widen fleet panel and restyle radio panel
+  95380fc13  feat: add swarm radio mapping (A12) + fleet health UI
+  b8955a438  feat: add swarm health manager (A11)
+  0a3f6f700  feat: add swarm group mission pause
+  7ffc18b68  feat: add swarm group mission start
+  f73fed3a0  feat: add swarm group mission upload
+  ac611378c  fix: swarm group mission upload source + timeout mapping
+  29f14e62c  feat: add swarm command transactions
+
+test/a12-integration（A12 集成测试分支）
+  a606d5564  test: integrate A10S simulator（基于 feat/swarm-mission 冻结点）
+
+test/a10-integration（A10 模拟器线）
+  9400aa1dd  mode fault injection → f0fb46905 SET_MODE → c8c8e47bc fix → c6c71aa59 A10S sim
+```
+
+### 环境关键信息
+
+- Windows 11 x64 / Git Bash；Qt 6.8.3(msvc2022_64)；MSVC 工具集 14.44（`build_*.bat` 已固定 `-vcvars_ver=14.44`）；CMake 3.30.5；Ninja；Python 3.13.7 + pymavlink。
+- 构建：`build_configure.bat`（CMake 变时，含 `-DQGC_VIEWER3D=ON`）/ `build_build.bat`（增量）。
+- QGC 启动：`$env:PATH="C:\Qt\6.8.3\msvc2022_64\bin;$env:PATH"; .\build\Debug\QGroundControl.exe`（PowerShell）。
+- 模拟器：`python tools/swarm_sim/swarm_sim.py`（新版，UAV1-4 → 14650-14653，console 有 `ack/mode/mission/heartbeat/telemetry/mute/recover/status` 命令）。

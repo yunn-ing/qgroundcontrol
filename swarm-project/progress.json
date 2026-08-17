@@ -1,0 +1,97 @@
+{
+  "project": "QGC SWARM GROUND STATION",
+  "repo": "C:/code/desktop_develop/qgroundcontrol",
+  "firmware_repo": "C:/github/ExpressLRS",
+  "generated_at": "2026-08-17",
+  "current_branch": "test/a12-integration",
+  "product_branch": "feat/swarm-mission",
+  "scope": {
+    "v1": "multi-vehicle discovery / selection / single & group control (Arm/Disarm/RTL/Land/Hold + Mission Upload/Start/Resume/Pause) / health / radio mapping",
+    "v2": "Leader/Follower formation (not started)"
+  },
+  "tasks": {
+    "A01": { "name": "baseline audit", "status": "done" },
+    "A02": { "name": "radio serial link (force DTR low)", "status": "done" },
+    "A03": { "name": "radio link status UI", "status": "done_partial", "note": "connect control NOT IMPLEMENTED" },
+    "A04S": { "name": "4-UAV simulator", "status": "done" },
+    "A05S": { "name": "multivehicle verify", "status": "done" },
+    "A06": { "name": "fleet UI", "status": "done" },
+    "A07": { "name": "selection logic", "status": "done" },
+    "A08": { "name": "SwarmManager core", "status": "done" },
+    "A09": { "name": "group command (Arm/Disarm/RTL/Land/Hold)", "status": "frozen", "result": "PASS" },
+    "A10": { "name": "group mission (Upload/Start/Resume/Pause)", "status": "frozen", "result": "PASS", "note": "Terminate deferred" },
+    "A11": { "name": "health manager (freshness)", "status": "frozen", "result": "PASS" },
+    "A12": { "name": "radio mapping (RADIO-n <-> SYSID n)", "status": "code_done", "result": "pending_hardware", "note": "UDP simulator shows NO VEHICLE" }
+  },
+  "branches": {
+    "feat/swarm-mission": {
+      "role": "product",
+      "head": "179fce346",
+      "commits": [
+        "179fce346 fix: move radio panel below fleet and make body scrollable",
+        "b41f61b79 refactor: widen fleet panel and restyle radio panel",
+        "95380fc13 feat: add swarm radio mapping (A12) + fleet health UI",
+        "b8955a438 feat: add swarm health manager (A11)",
+        "0a3f6f700 feat: add swarm group mission pause",
+        "7ffc18b68 feat: add swarm group mission start",
+        "f73fed3a0 feat: add swarm group mission upload",
+        "ac611378c fix: swarm group mission upload source + timeout mapping",
+        "29f14e62c feat: add swarm command transactions"
+      ]
+    },
+    "test/a12-integration": {
+      "role": "integration",
+      "head": "a606d5564",
+      "base": "feat/swarm-mission@179fce346",
+      "note": "product A12/UI + A10S simulator"
+    },
+    "test/a10-integration": {
+      "role": "simulator",
+      "head": "9400aa1dd",
+      "commits": [
+        "9400aa1dd test: add mission start mode fault injection",
+        "f0fb46905 test: add A10.2S SET_MODE support to simulator",
+        "c8c8e47bc fix: swarm group mission upload source + timeout mapping",
+        "c6c71aa59 test: integrate A10S mission upload simulator"
+      ]
+    }
+  },
+  "key_api_facts": {
+    "sendMavCommandWithHandler": "Vehicle::sendMavCommandWithHandler(const MavCmdAckHandlerInfo_t*, int compId, MAV_CMD, float p1..p7=0)",
+    "mavCommandResult": "mavCommandResult(int vehicleId, int targetComponent, int command, int ackResult, int failureCode)",
+    "failureCodeEnum": "CommandResultOnly=0, NoResponseToCommand=1, DuplicateCommand=2",
+    "planManager": "sendComplete(bool error) + error(int errorCode, QString); AckTimeoutError/MaxRetryExceeded -> TimedOut",
+    "missionController": "visualItems() + sendItemsToVehicle(Vehicle*, QmlObjectListModel*) public static",
+    "vehicleLinkManager": "primaryLinkName()/communicationLost()/primaryLinkChanged/communicationLostChanged/linkNamesChanged",
+    "vehicleSysId": "Vehicle::_id (not _systemID)",
+    "pymavlink": "MAVLink1 style: mission_ack_send/mission_request_int_send 4th arg is force_mavlink1 (no mission_type)"
+  },
+  "constraints": {
+    "forbidden_modify": ["Vehicle(excl telemetryFreshnessReceived)", "MultiVehicleManager", "MAVLinkProtocol", "LinkManager", "SerialLink"],
+    "branch_separation": "tools/swarm_sim/* never in product commits; product on feat/swarm-*",
+    "no_hardcode": ["baud rate", "radio type (2.4G/915M)", "RADIO-n=SysID n"],
+    "snapshot_contract": "selection frozen at click; per-UAV independent failure; reject new op while transaction running"
+  },
+  "known_issues": [
+    "A12 radio mapping not hardware-verified (UDP simulator -> NO VEHICLE)",
+    "915M/SX1276 firmware not written (audit SX127xDriver first)",
+    "A03 multi-link connect/disconnect not implemented",
+    "A10.3c Terminate deferred (no safe semantics)",
+    "swarm_sim_legacy.py is renamed legacy single-UDP simulator"
+  ],
+  "next_steps": [
+    "A12 hardware acceptance: RADIO-1~4 real Serial links, verify MATCH/MISMATCH/NO VEHICLE/COMMS LOST, rerun A08-A11",
+    "915M firmware: audit SX1276 then implement PHY",
+    "(optional) A12S test link for simulator radio mapping"
+  ],
+  "environment": {
+    "os": "Windows 11 x64 / Git Bash",
+    "qt": "6.8.3 msvc2022_64",
+    "msvc": "14.44 (build_*.bat pins -vcvars_ver=14.44)",
+    "cmake": "3.30.5",
+    "python": "3.13.7 + pymavlink",
+    "build": "build_configure.bat (-DQGC_VIEWER3D=ON) / build_build.bat",
+    "qgc_run": "$env:PATH=\"C:\\Qt\\6.8.3\\msvc2022_64\\bin;$env:PATH\"; .\\build\\Debug\\QGroundControl.exe",
+    "sim_run": "python tools/swarm_sim/swarm_sim.py"
+  }
+}
